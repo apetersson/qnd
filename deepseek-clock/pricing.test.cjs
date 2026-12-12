@@ -195,6 +195,12 @@ test('Z.ai GLM-5.4 follows weekday Singapore credit boundaries', () => {
   assert.match(config.profiles.find(p => p.slug === 'zai-glm53-flash').policyNote, /whether this stacks/);
 });
 
+test('Tencent personal Flash flat offer ends at noon Beijing without affecting vendor-direct', () => {
+  assert.equal(sample('tencent-personal-flash', '2026-12-15T11:59:59+08:00').badge, '0.15× peak');
+  assert.equal(sample('tencent-personal-flash', '2026-12-15T12:00:00+08:00').badge, '0.5× peak');
+  assert.equal(sample('tencent-personal-flash-direct', '2026-12-15T11:59:59+08:00').badge, '1× peak');
+});
+
 test('Sference uses Berlin local time in winter and summer', () => {
   for (const [date, hour] of [['2026-11-22', 21], ['2026-07-19', 20]]) {
     const start = Date.parse(`${date}T${hour}:00:00Z`);
@@ -458,7 +464,7 @@ test('Partially verified policies and disabled Codex keep previous verification 
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
   }
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    assert.equal(profile.verifiedAt, profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
+    assert.equal(profile.verifiedAt, profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
   }
 });
 
