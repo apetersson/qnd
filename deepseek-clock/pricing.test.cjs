@@ -74,6 +74,12 @@ test('New OpenRouter clocks match official endpoint snapshots and inclusive/excl
   for (const snapshot of audit.sourceSnapshots) {
     const p = config.profiles.find(p => p.id === snapshot.profileId);
     assert.equal(p.source, snapshot.url);
+    if (p.id.startsWith('openrouter-tencent-')) {
+      assert.equal(p.enabled, false);
+      assert.match(p.disabledReason, /endpoint catalog is empty/);
+      continue;
+    }
+    assert.notEqual(p.enabled, false);
     assert.equal(p.schedule.timeZone, 'UTC');
     assert.deepEqual(p.schedule.peakDays, [0, 1, 2, 3, 4, 5, 6]);
     assert.deepEqual(p.routing, { only: [snapshot.endpoint.tag], allow_fallbacks: false });
@@ -105,6 +111,13 @@ test('New OpenRouter clocks match official endpoint snapshots and inclusive/excl
       }
     }
   }
+});
+
+test('Bumo uses split UTC+8 weekday peaks and full off-peak weekends', () => {
+  for (const [time, key] of [['00:59:59', 'offPeak'], ['01:00:00', 'peak'], ['04:00:00', 'offPeak'], ['06:00:00', 'peak'], ['10:00:00', 'offPeak']]) {
+    assert.equal(sample('bumo', `2026-12-15T${time}Z`).key, key);
+  }
+  assert.equal(sample('bumo', '2026-12-19T06:00:00Z').key, 'offPeak');
 });
 
 test('Volcengine uses completion-time weekday peaks, not inherited holidays or cache-storage discounts', () => {
@@ -453,7 +466,8 @@ test('Partially verified policies and disabled Codex keep previous verification 
   const codex = config.profiles.find(p => p.slug === 'codex');
   assert.equal(codex.verifiedAt, '2026-10-02');
   assert.equal(codex.enabled, false);
-  for (const slug of ['deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53']) {
+  assert.equal(config.profiles.find(p => p.slug === 'deepseek').verifiedAt, '2026-12-15');
+  for (const slug of ['zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53']) {
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-02', slug);
   }
   assert.match(config.profiles.find(p => p.slug === 'zai-glm53-flash').policyNote, /final night is unverified/);
@@ -464,7 +478,7 @@ test('Partially verified policies and disabled Codex keep previous verification 
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
   }
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    assert.equal(profile.verifiedAt, profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
+    assert.equal(profile.verifiedAt, ['bumo', 'openrouter-deepseek-alibaba'].includes(profile.slug) ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
   }
 });
 
