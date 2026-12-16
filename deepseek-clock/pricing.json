@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -2359,7 +2359,7 @@
       "title": "Bumo Router DeepSeek pricing clock",
       "subtitle": "Bumo Router API pricing hours in your local time",
       "kicker": "50% off peak token prices outside weekday peak hours",
-      "policyNote": "Applies on router.bumo.cc to deepseek/deepseek-flash (also aliased as mo), deepseek/deepseek-v4-pro, deepseek/deepseek-flash-discount and deepseek/deepseek-v4-pro-discount. CNY per 1M input/cache read/output, peak vs off-peak: Flash 2/0.04/8 vs 1/0.02/4; Pro 9/0.30/27 vs 4.50/0.15/13.50; Flash discount 1.20/0.024/4.80 vs 0.60/0.012/2.40; Pro discount 5.85/0.195/17.55 vs 2.925/0.0975/8.775. No separate public-holiday exception, billing boundary rule or cutoff published in the catalog.",
+      "policyNote": "Applies on router.bumo.cc to deepseek/deepseek-flash (also aliased as mo), deepseek/deepseek-v4-pro, deepseek/deepseek-flash-discount, deepseek/deepseek-v4-pro-discount and deepseek/deepseek-v4.1-flash-1214-discount. CNY per 1M input/cache read/output, peak vs off-peak: Flash 2/0.04/8 vs 1/0.02/4; Pro 9/0.30/27 vs 4.50/0.15/13.50; Flash discount 1.20/0.024/4.80 vs 0.60/0.012/2.40; Pro discount 5.85/0.195/17.55 vs 2.925/0.0975/8.775; Flash 1214 discount 1.40/0.028/5.60 vs 0.70/0.014/2.80. No separate public-holiday exception, billing boundary rule or cutoff published in the catalog.",
       "schedule": {
         "timeZone": "Asia/Shanghai",
         "peakDays": [
@@ -2400,7 +2400,7 @@
         }
       },
       "source": "https://router.bumo.cc/v1/models",
-      "verifiedAt": "2026-12-15"
+      "verifiedAt": "2026-12-16"
     },
     {
       "id": "turing-weekday",
