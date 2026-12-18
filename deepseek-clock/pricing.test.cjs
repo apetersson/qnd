@@ -481,7 +481,7 @@ test('Partially verified policies and disabled Codex keep previous verification 
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
   }
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    assert.equal(profile.verifiedAt, profile.slug === 'bumo' ? '2026-12-16' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
+    assert.equal(profile.verifiedAt, profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'bumo' ? '2026-12-16' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
   }
 });
 
@@ -673,6 +673,10 @@ test('B.AI Qwen Flash switches from 30% to 80% at October 22 17:00 Beijing', () 
 });
 
 test('Current model scope distinguishes retired non-vendor Tencent from vendor and Token Plan IDs', () => {
+  assert.equal(sample('alibaba-deepseek', '2026-12-18T09:00:00+08:00').key, 'peak');
+  assert.equal(sample('alibaba-deepseek', '2026-12-18T12:00:00+08:00').key, 'offPeak');
+  assert.equal(sample('alibaba-deepseek', '2027-01-01T14:00:00+08:00').key, 'offPeak');
+  assert.equal(sample('alibaba-deepseek', '2026-12-19T14:00:00+08:00').key, 'offPeak');
   const ga = config.profiles.find(p => p.slug === 'tencent-v4-ga');
   assert.match(ga.model, /Flash 1017/);
   assert.doesNotMatch(ga.model, /Flash 0731/);
