@@ -481,7 +481,7 @@ test('Partially verified policies and disabled Codex keep previous verification 
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
   }
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    assert.equal(profile.verifiedAt, profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'bumo' ? '2026-12-16' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
+    assert.equal(profile.verifiedAt, profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'bumo' ? '2026-12-16' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
   }
 });
 
@@ -670,6 +670,14 @@ test('B.AI Qwen Flash switches from 30% to 80% at October 22 17:00 Beijing', () 
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T17:00:00+08:00').badge, '0.8× base');
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T11:00:00+02:00').badge, '0.8× base');
   assert.equal(sample('bai-qwen38-flash', '2026-11-10T00:00:00+01:00').badge, '0.8× base');
+});
+
+test('Alibaba confidential Flash tariff is route-specific and honors Beijing off-peak exceptions', () => {
+  const p = config.profiles.find(p => p.slug === 'alibaba-confidential');
+  assert.ok(p.policyNote.includes('Only cmaas-deepseek-v4-flash-0731'));
+  for (const [instant, key] of [['2026-12-21T09:00:00+08:00', 'peak'], ['2026-12-21T12:00:00+08:00', 'offPeak'], ['2026-12-19T14:00:00+08:00', 'offPeak'], ['2027-01-01T14:00:00+08:00', 'offPeak']]) {
+    assert.equal(sample(p.slug, instant).key, key);
+  }
 });
 
 test('Current model scope distinguishes retired non-vendor Tencent from vendor and Token Plan IDs', () => {
