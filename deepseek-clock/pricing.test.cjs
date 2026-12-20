@@ -475,7 +475,10 @@ test('Partially verified policies and disabled Codex keep previous verification 
   }
   assert.match(config.profiles.find(p => p.slug === 'zai-glm53-flash').policyNote, /final night is unverified/);
   assert.equal(config.profiles.find(p => p.slug === 'mimo').verifiedAt, '2026-11-10');
-  assert.equal(config.profiles.find(p => p.slug === 'alibaba-model-studio').verifiedAt, '2026-11-10', 'Full aggregate legacy-model rows recovered');
+  assert.equal(config.profiles.find(p => p.slug === 'alibaba-model-studio').verifiedAt, '2026-12-20');
+  assert.equal(sample('alibaba-model-studio', '2026-12-21T08:30:00+08:00').key, 'offPeak');
+  assert.equal(sample('alibaba-model-studio', '2026-12-21T14:00:00+08:00').key, 'peak');
+  assert.equal(sample('alibaba-model-studio', '2027-01-01T14:00:00+08:00').key, 'offPeak');
   assert.equal(config.profiles.find(p => p.slug === 'goldflow').verifiedAt, '2026-11-10', 'Exact embedded settlement expression recovered');
   for (const slug of ['bai-mimo26-flash', 'bai-mimo26-pro']) {
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
