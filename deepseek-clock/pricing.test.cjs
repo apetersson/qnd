@@ -115,8 +115,8 @@ test('New OpenRouter clocks match official endpoint snapshots and inclusive/excl
 
 test('Bumo uses split UTC+8 weekday peaks and full off-peak weekends', () => {
   const profile = config.profiles.find(p => p.slug === 'bumo');
-  assert.ok(profile.policyNote.includes('deepseek/deepseek-v4.1-flash-1214-discount'));
-  assert.ok(profile.policyNote.includes('1.40/0.028/5.60 vs 0.70/0.014/2.80'));
+  assert.ok(profile.policyNote.includes('deepseek/deepseek-v4.1-flash-1017-discount'));
+  assert.ok(profile.policyNote.includes('1.20/0.024/4.80 vs 0.60/0.012/2.40'));
   for (const [time, key] of [['00:59:59', 'offPeak'], ['01:00:00', 'peak'], ['04:00:00', 'offPeak'], ['06:00:00', 'peak'], ['10:00:00', 'offPeak']]) {
     assert.equal(sample('bumo', `2026-12-15T${time}Z`).key, key);
   }
@@ -484,13 +484,19 @@ test('Partially verified policies and disabled Codex keep previous verification 
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
   }
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    assert.equal(profile.verifiedAt, profile.slug === 'toapis' ? '2026-12-22' : profile.slug === 'huawei-maas' ? '2026-12-21' : profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'bumo' ? '2026-12-16' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
+    assert.equal(profile.verifiedAt, profile.slug === 'huawei-maas-1214' ? '2026-12-24' : profile.slug === 'bumo' ? '2026-12-24' : profile.slug === 'toapis' ? '2026-12-22' : profile.slug === 'huawei-maas' ? '2026-12-21' : profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'bumo' ? '2026-12-16' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug.startsWith('tencent-personal-') ? '2026-12-12' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
   }
 });
 
 test('ToAPIs uses both published split UTC peak windows', () => {
   for (const [time, key] of [['00:59:59', 'offPeak'], ['01:00:00', 'peak'], ['04:00:00', 'offPeak'], ['06:00:00', 'peak'], ['10:00:00', 'offPeak']]) {
     assert.equal(sample('toapis', `2026-12-22T${time}Z`).key, key);
+  }
+});
+
+test('Huawei Flash 1214 uses split weekday peaks with holidays off-peak', () => {
+  for (const [instant, key] of [['2026-12-21T08:59:59+08:00', 'offPeak'], ['2026-12-21T09:00:00+08:00', 'peak'], ['2026-12-21T12:00:00+08:00', 'offPeak'], ['2026-12-21T14:00:00+08:00', 'peak'], ['2026-12-21T18:00:00+08:00', 'offPeak'], ['2026-12-19T14:00:00+08:00', 'offPeak'], ['2027-01-01T14:00:00+08:00', 'offPeak']]) {
+    assert.equal(sample('huawei-maas-1214', instant).key, key);
   }
 });
 
