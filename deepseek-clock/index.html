@@ -1323,6 +1323,7 @@
             <div class="badge" id="badge">--</div>
           </div>
           <p class="policy-note" id="policyNote" hidden></p>
+          <p class="policy-note verified-note" id="verifiedNote" hidden></p>
           <p class="account-note" id="accountNote" hidden>
             <span id="accountNoteText"></span>
             <a id="accountNoteLink" href="#" target="_blank" rel="noopener noreferrer">Details</a>
@@ -1423,19 +1424,41 @@
     const scheduleFormatterCache = new Map();
     let pricingConfig = null;
     const DATA_UPDATED_PLACEHOLDER = 'Pricing data last updated: --';
-    function formatDataUpdated(updatedAt, now = new Date()) {
-      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(updatedAt);
-      if (!match) return DATA_UPDATED_PLACEHOLDER;
-      const [year, month, day] = match.slice(1).map(Number);
-      const date = new Date(year, month - 1, day);
-      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return DATA_UPDATED_PLACEHOLDER;
+    const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+    const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+    function formatLocalTimestamp(value, now = new Date()) {
+      const dateOnly = DATE_ONLY_PATTERN.exec(value);
+      let date;
+      if (dateOnly) {
+        const [year, month, day] = dateOnly.slice(1).map(Number);
+        date = new Date(year, month - 1, day);
+        if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+        const formatted = new Intl.DateTimeFormat(undefined, {
+          year: 'numeric', month: 'short', day: 'numeric',
+          timeZoneName: 'short'
+        }).formatToParts(date);
+        const zone = formatted.find(part => part.type === 'timeZoneName')?.value;
+        const text = formatted.filter(part => part.type !== 'timeZoneName' && part.type !== 'literal').map(part => part.value).join(' ');
+        return `${text}${zone ? ` (${zone})` : ''}${now.getTimezoneOffset() !== date.getTimezoneOffset() ? ' (date only)' : ''}`;
+      }
+      if (!TIMESTAMP_PATTERN.test(value)) return null;
+      date = new Date(value);
+      if (Number.isNaN(date.getTime())) return null;
       const formatted = new Intl.DateTimeFormat(undefined, {
         year: 'numeric', month: 'short', day: 'numeric',
-        timeZoneName: 'short'
+        hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
       }).formatToParts(date);
       const zone = formatted.find(part => part.type === 'timeZoneName')?.value;
-      const value = formatted.filter(part => part.type !== 'timeZoneName' && part.type !== 'literal').map(part => part.value).join(' ');
-      return `Pricing data last updated: ${value}${zone ? ` (${zone})` : ''}${now.getTimezoneOffset() !== date.getTimezoneOffset() ? ' (date only)' : ''}`;
+      const text = formatted.filter(part => part.type !== 'timeZoneName').map(part => part.value).join('').trim();
+      return `${text}${zone ? ` (${zone})` : ''}`;
+    }
+    function formatDataUpdated(updatedAt, now = new Date()) {
+      const value = formatLocalTimestamp(updatedAt, now);
+      return value ? `Pricing data last updated: ${value}` : DATA_UPDATED_PLACEHOLDER;
+    }
+    function formatVerifiedAt(verifiedAt, now = new Date()) {
+      const value = formatLocalTimestamp(verifiedAt, now);
+      return value ? `Last verified: ${value}` : '';
     }
     let activeProfile = null;
     const PERSONAL_RESET_KEY = 'offpeakClock.codex.personalReset.v1';
@@ -1491,6 +1514,7 @@
       sourceLink: document.getElementById('sourceLink'),
       dataUpdated: document.getElementById('dataUpdated'),
       policyNote: document.getElementById('policyNote'),
+      verifiedNote: document.getElementById('verifiedNote'),
       accountNote: document.getElementById('accountNote'),
       accountNoteText: document.getElementById('accountNoteText'),
       accountNoteLink: document.getElementById('accountNoteLink'),
@@ -1861,6 +1885,11 @@
       return (activeProfile.schedule.publicHolidayDates || []).includes(dateKey);
     }
 
+    function isPublicWorkday(date) {
+      const dateKey = dateKeyInTimeZone(date, activeProfile.schedule.publicHolidayTimeZone || activeProfile.schedule.timeZone);
+      return (activeProfile.schedule.publicWorkdayDates || []).includes(dateKey);
+    }
+
     function calendarDateNumber({ year, month, day }) {
       return Math.floor(Date.UTC(year, month - 1, day) / DAY);
     }
@@ -1891,21 +1920,22 @@
         anchorDate -= 1;
       }
 
-      if (!matchesTime || !days.includes(anchorWeekday)) return false;
-      if (startDate && anchorDate < isoDateNumber(startDate)) return false;
-      if (endDate && anchorDate > isoDateNumber(endDate)) return false;
-      if (startAt && date < new Date(startAt)) return false;
-      if (endAt && date >= new Date(endAt)) return false;
       const anchorKey = dateKeyInTimeZone(
         new Date(anchorDate * DAY + 12 * HOUR),
         activeProfile.schedule.publicHolidayTimeZone || activeProfile.schedule.timeZone
       );
+      const adjustedWorkday = (activeProfile.schedule.publicWorkdayDates || []).includes(anchorKey);
+      if (!matchesTime || (!days.includes(anchorWeekday) && !adjustedWorkday)) return false;
+      if (startDate && anchorDate < isoDateNumber(startDate)) return false;
+      if (endDate && anchorDate > isoDateNumber(endDate)) return false;
+      if (startAt && date < new Date(startAt)) return false;
+      if (endAt && date >= new Date(endAt)) return false;
       if (!window.allDay && (activeProfile.schedule.publicHolidayDates || []).includes(anchorKey)) return false;
       return true;
     }
 
     function isScheduleOffDay(date) {
-      return isPublicHoliday(date) || !scheduleHasDay(scheduleDayParts(date).weekday);
+      return isPublicHoliday(date) || (!scheduleHasDay(scheduleDayParts(date).weekday) && !isPublicWorkday(date));
     }
 
     function isPeak(date) {
@@ -2687,6 +2717,11 @@
             throw new Error(`Invalid public holiday date in ${profile.id}`);
           }
         }
+        for (const workdayDate of profile.schedule.publicWorkdayDates || []) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(workdayDate)) {
+            throw new Error(`Invalid adjusted workday date in ${profile.id}`);
+          }
+        }
         for (const override of profile.schedule.overrides || []) {
           const hasStartDate = typeof override.startDate === 'string';
           const hasEndDate = typeof override.endDate === 'string';
@@ -2852,6 +2887,9 @@
       el.sourceLink.setAttribute('aria-label', `Open official pricing source for ${activeProfile.provider} ${activeProfile.model}`);
       el.policyNote.hidden = !activeProfile.policyNote;
       el.policyNote.textContent = activeProfile.policyNote || '';
+      const verifiedText = formatVerifiedAt(activeProfile.verifiedAt);
+      el.verifiedNote.hidden = !verifiedText;
+      el.verifiedNote.textContent = verifiedText;
       const accountBenefit = activeProfile.accountBenefit;
       el.accountNote.hidden = !accountBenefit?.text;
       if (accountBenefit?.text) {
