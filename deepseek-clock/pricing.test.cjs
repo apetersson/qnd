@@ -129,6 +129,12 @@ test('Bumo uses split UTC+8 weekday peaks and full off-peak weekends', () => {
 
 test('Volcengine uses completion-time weekday peaks, not inherited holidays or cache-storage discounts', () => {
   const p = config.profiles.find(p => p.slug === 'volcengine');
+  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.match(p.model, /1214/);
+  assert.match(p.policyNote, /deepseek-v4-1-flash-261214/);
+  assert.match(p.policyNote, /deepseek-v4-1-flash-economy-261214/);
+  assert.match(p.policyNote, /launched 2026-12-15/);
+  assert.match(p.policyNote, /prices align with the previous version/);
   assert.match(p.policyNote, /request completion time, not submission/);
   assert.match(p.policyNote, /cache storage stays CNY 0.017/);
   assert.match(p.policyNote, /not other DeepSeek models, low-priority inference or Batch/);
@@ -487,6 +493,107 @@ test('SiliconFlow outlook spans midnight with real phase ends and no inherited h
   assert.equal(sample('siliconflow', '2026-10-04T12:00:00+08:00').key, 'peak');
 });
 
+
+test('Tencent Enterprise Professional credits use weekday Beijing peaks for eligible DeepSeek models', () => {
+  const p = config.profiles.find(p => p.slug === 'tencent-enterprise-professional');
+  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  for (const [time, key] of [['08:59:59', 'offPeak'], ['09:00:00', 'peak'], ['11:59:59', 'peak'], ['12:00:00', 'offPeak'], ['13:59:59', 'offPeak'], ['14:00:00', 'peak'], ['17:59:59', 'peak'], ['18:00:00', 'offPeak']]) {
+    assert.equal(sample(p.slug, '2026-12-21T' + time + '+08:00').key, key, time);
+  }
+  assert.equal(sample(p.slug, '2026-12-19T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample(p.slug, '2026-12-20T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample(p.slug, '2027-01-01T10:00:00+08:00').key, 'peak');
+  assert.match(p.policyNote, /deepseek-v4\.1-flash-1214/);
+  assert.match(p.policyNote, /deepseek-v4\.1-flash-1017/);
+  assert.match(p.policyNote, /deepseek\/deepseek-flash/);
+  assert.match(p.policyNote, /200 uncached-input \/ 4 cache-hit \/ 800 output/);
+  assert.match(p.policyNote, /100 \/ 2 \/ 400/);
+  assert.match(p.policyNote, /900 \/ 30 \/ 2700/);
+  assert.match(p.policyNote, /450 \/ 15 \/ 1350/);
+  assert.match(p.policyNote, /request reception time, not completion/);
+  assert.match(p.policyNote, /2026-08-29 00:00 Beijing/);
+  assert.match(p.policyNote, /2026-09-26 00:00 Beijing/);
+  assert.match(p.policyNote, /lists only Hy4/);
+  assert.match(p.schedule.sourceNote, /request reception time/);
+});
+
+test('SiliconFlow CN V4.1 Flash has half-price tokens daily at 02:00–08:00 Beijing time', () => {
+  const p = config.profiles.find(p => p.slug === 'siliconflow-v41-flash');
+  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  assert.equal(p.model, 'DeepSeek V4.1 Flash 1214');
+  for (const date of ['2026-12-26', '2026-12-27']) {
+    for (const [time, key, badge] of [
+      ['00:00:00', 'peak', '1×'], ['01:59:59', 'peak', '1×'],
+      ['02:00:00', 'offPeak', '0.5×'], ['07:59:59', 'offPeak', '0.5×'],
+      ['08:00:00', 'peak', '1×'], ['23:59:59', 'peak', '1×']
+    ]) {
+      const result = sample(p.slug, date + 'T' + time + '+08:00');
+      assert.equal(result.key, key, date + ' ' + time);
+      assert.equal(result.badge, badge);
+    }
+  }
+  assert.match(p.policyNote, /does not repeat the timezone/);
+  assert.match(p.policyNote, /uses Asia\/Shanghai/);
+  assert.match(p.policyNote, /1\.00\/0\.02\/4\.00/);
+  assert.match(p.policyNote, /2\.00\/0\.04\/8\.00/);
+  assert.match(p.policyNote, /deepseek-ai\/DeepSeek-V4\.1-Flash/);
+  assert.equal(p.source, 'https://www.siliconflow.cn/pricing');
+});
+
+test('iFlytek Spark 5折 for DeepSeek V4.1 Flash ends at 10:00 Beijing on 2026-12-31', () => {
+  const p = config.profiles.find(p => p.slug === 'iflytek-deepseek-v41-flash');
+  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.temporary, true);
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.equal(sample(p.slug, '2026-12-26T00:00:00+08:00').key, 'campaign');
+  assert.equal(sample(p.slug, '2026-12-30T23:59:59+08:00').key, 'campaign');
+  assert.equal(sample(p.slug, '2026-12-31T09:59:59+08:00').key, 'campaign');
+  assert.equal(sample(p.slug, '2026-12-31T10:00:00+08:00').key, 'peak');
+  assert.equal(sample(p.slug, '2026-12-25T23:59:59+08:00').key, 'peak');
+  assert.equal(sample(p.slug, '2026-12-31T02:00:00Z').key, 'peak');
+  assert.match(p.policyNote, /xopdeepseek41flash1214/);
+  assert.match(p.policyNote, /xopdeepseek41flash1017/);
+  assert.match(p.policyNote, /2026-12-31 10:00 Beijing/);
+  assert.match(p.policyNote, /no promotion start date/);
+  assert.match(p.policyNote, /audit date/);
+  assert.match(p.kicker, /5折 until 2026-12-31 10:00 Beijing/);
+});
+
+test('TokenDance Flash 1214 uses weekday Beijing peaks across all three listed routes', () => {
+  const p = config.profiles.find(p => p.slug === 'tokendance-v41-flash-1214');
+  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  for (const [time, key] of [['08:59:59', 'offPeak'], ['09:00:00', 'peak'], ['11:59:59', 'peak'], ['12:00:00', 'offPeak'], ['13:59:59', 'offPeak'], ['14:00:00', 'peak'], ['17:59:59', 'peak'], ['18:00:00', 'offPeak']]) {
+    assert.equal(sample(p.slug, '2026-12-21T' + time + '+08:00').key, key, time);
+  }
+  assert.equal(sample(p.slug, '2026-12-19T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample(p.slug, '2026-12-20T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample(p.slug, '2027-01-01T10:00:00+08:00').key, 'peak');
+  assert.match(p.policyNote, /agentuniverse/);
+  assert.match(p.policyNote, /ark/);
+  assert.match(p.policyNote, /deepseek/);
+  assert.match(p.policyNote, /lists three routes/);
+  assert.match(p.policyNote, /Monday–Friday/);
+  assert.match(p.policyNote, /no Chinese-public-holiday exception/);
+  assert.match(p.policyNote, /2 \/ 0\.04 \/ 8/);
+  assert.match(p.policyNote, /1 \/ 0\.02 \/ 4/);
+  assert.match(p.policyNote, /deepseek-v4\.1-flash-1017/);
+  assert.match(p.schedule.sourceNote, /all three listed routes/);
+  assert.equal(p.periods.peak.badge, '2× off-peak');
+  assert.equal(p.periods.offPeak.badge, '1× off-peak');
+  assert.equal(p.source, 'https://tokendance.space/models/deepseek-v4.1-flash-1214');
+});
+
+
 test('Partially verified policies and disabled Codex keep previous verification dates', () => {
   assert.equal(config.profiles.find(p => p.slug === 'aihubmix').verifiedAt, '2026-10-01');
   const codex = config.profiles.find(p => p.slug === 'codex');
@@ -510,10 +617,15 @@ test('Partially verified policies and disabled Codex keep previous verification 
   for (const slug of ['bai-mimo26-flash', 'bai-mimo26-pro']) {
     assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
   }
-  const verifiedToday = new Set(['alibaba-model-studio', 'baidu-qianfan-deepseek', 'bai', 'tencent', 'tencent-v4-ga', 'qwencloud-deepseek', 'qiniu-token-plan', 'huawei-maas-1214', 'tencent-personal-flash', 'tencent-personal-flash-direct', 'baidu-qianfan-1214', 'tencent-personal-flash-1214', 'tencent-personal-pro-0813', 'goldflow-1214', 'aihubmix-1214-alicloud']);
+  const verified25 = new Set(['alibaba-model-studio', 'baidu-qianfan-deepseek', 'bai', 'tencent', 'tencent-v4-ga', 'qwencloud-deepseek', 'qiniu-token-plan', 'huawei-maas-1214', 'tencent-personal-flash', 'tencent-personal-flash-direct', 'baidu-qianfan-1214', 'tencent-personal-flash-1214', 'tencent-personal-pro-0813', 'goldflow-1214', 'aihubmix-1214-alicloud']);
+  const verified26 = new Set(['volcengine', 'tencent-enterprise-professional', 'siliconflow-v41-flash', 'iflytek-deepseek-v41-flash', 'tokendance-v41-flash-1214']);
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    if (verifiedToday.has(profile.slug)) {
+    if (verified25.has(profile.slug)) {
       assert.equal(profile.verifiedAt, '2026-12-25', profile.slug);
+      continue;
+    }
+    if (verified26.has(profile.slug)) {
+      assert.equal(profile.verifiedAt, '2026-12-26', profile.slug);
       continue;
     }
     assert.equal(profile.verifiedAt, profile.slug === 'bumo' ? '2026-12-24' : profile.slug === 'toapis' ? '2026-12-22' : profile.slug === 'huawei-maas' ? '2026-12-21' : profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
