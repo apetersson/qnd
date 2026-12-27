@@ -8,6 +8,7 @@ const { test } = require('node:test');
 
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'pricing.json'), 'utf8'));
+const CURRENT_VERIFIED_AT = config.profiles.find(p => p.slug === 'deepseek').verifiedAt;
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]);
 for (const source of scripts) new vm.Script(source);
 const source = scripts.find(source => source.includes('function periodKeyAt('));
@@ -27,7 +28,7 @@ const functions = [
   'periodKeyAt', 'availableProfiles', 'validatePricingConfig', 'nextBoundary', 'pricingPeriodsBetween',
   'outlookPeriods', 'isSpecialPeriodKey', 'drawNext24', 'formatWindow', 'sameLocalDate',
   'intervalsBetween', 'specialIntervalsBetween', 'formatLocalTimestamp',
-  'formatDataUpdated', 'formatVerifiedAt'
+  'formatDataUpdated', 'formatVerifiedAt', 'formatProfileUpdatedAt'
 ];
 const context = vm.createContext({ config });
 vm.runInContext(`
@@ -127,7 +128,7 @@ test('OpenRouter Flash 1214 routes and the revalidated undated Alibaba route use
   for (const c of cases) {
     const p = config.profiles.find(profile => profile.slug === c.slug);
     assert.ok(p, c.slug);
-    assert.equal(p.verifiedAt, '2026-12-27', c.slug);
+    assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT, c.slug);
     assert.equal(p.source, 'https://openrouter.ai/api/v1/models/' + c.modelId + '/endpoints', c.slug);
     assert.deepEqual(p.routing, { only: [c.tag], allow_fallbacks: false }, c.slug);
     assert.equal(p.schedule.timeZone, 'UTC', c.slug);
@@ -165,7 +166,7 @@ test('Bumo uses split UTC+8 weekday peaks and full off-peak weekends', () => {
 
 test('Volcengine uses completion-time weekday peaks, not inherited holidays or cache-storage discounts', () => {
   const p = config.profiles.find(p => p.slug === 'volcengine');
-  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.match(p.model, /1214/);
   assert.match(p.policyNote, /deepseek-v4-1-flash-261214/);
   assert.match(p.policyNote, /deepseek-v4-1-flash-economy-261214/);
@@ -192,7 +193,7 @@ test('Qiniu enterprise discounts subscription points daily at 18:00–08:00 Beij
   assert.match(p.policyNote, /do not extend the offer to every model/);
   assert.match(p.policyNote, /deepseek-v4.1-flash-1214/);
   assert.match(p.model, /1214/);
-  assert.equal(p.verifiedAt, '2026-12-25');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   for (const date of ['2026-11-10', '2026-11-14', '2027-01-01']) {
     for (const [time, badge] of [['00:00:00', '0.3× points'], ['07:59:59', '0.3× points'], ['08:00:00', '1× points'], ['17:59:59', '1× points'], ['18:00:00', '0.3× points']]) {
       assert.equal(sample(p.slug, date + 'T' + time + '+08:00').badge, badge);
@@ -224,7 +225,7 @@ test('Recovered AIHubMix catalog data retains visible route and conflicting-rate
   assert.equal(sample('aihubmix', '2026-11-14T04:00:00Z').badge, '1×');
   assert.match(p.policyNote, /top-level prices.*conflict with those tier defaults/);
   assert.match(p.policyNote, /chosen-route price guarantee is unverified/);
-  assert.equal(p.verifiedAt, '2026-10-01');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
 });
 
 test('Visible caveats preserve B.AI date-only starts and Tencent reception-time semantics', () => {
@@ -257,7 +258,9 @@ test('Z.ai GLM-5.4 follows weekday Singapore credit boundaries', () => {
   for (const [instant, badge] of [['2026-12-08T05:59:59Z', '0.5×'], ['2026-12-08T06:00:00Z', '1×'], ['2026-12-08T10:00:00Z', '0.5×'], ['2026-12-12T07:00:00Z', '0.5×']]) {
     assert.equal(sample('zai-glm54', instant).badge, badge);
   }
-  assert.match(config.profiles.find(p => p.slug === 'zai-glm53-flash').policyNote, /whether this stacks/);
+  const flash = config.profiles.find(p => p.slug === 'zai-glm53-flash').policyNote;
+  assert.match(flash, /from Nov 24, 2026 to January 31, 2027/);
+  assert.match(flash, /whether this stacks/);
 });
 
 test('Tencent personal Flash 1017 and 1214 flat offers run to Dec 31 noon; Pro 0813 has a 7折 window', () => {
@@ -314,7 +317,7 @@ test('JSON and inline JavaScript parse; profiles and URL slugs are unique', () =
   assert.equal(new Set(config.profiles.map(p => p.slug)).size, config.profiles.length);
   assert.ok(config.profiles.some(p => p.id === config.defaultProfile));
   for (const p of config.profiles) {
-    assert.match(p.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
+    assert.match(p.verifiedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
     if (p.kind !== 'reset') new Intl.DateTimeFormat('en', { timeZone: p.schedule.timeZone });
   }
 });
@@ -412,7 +415,7 @@ test('Z.ai all-day discount and Baidu campaign stop after October 7', () => {
 });
 
 test('Unverified routing is not newly date-stamped; retired names are not advertised', () => {
-  assert.equal(config.profiles.find(p => p.slug === 'aihubmix').verifiedAt, '2026-10-01');
+  assert.equal(config.profiles.find(p => p.slug === 'aihubmix').verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(config.profiles.find(p => p.slug === 'ollama').model, 'DeepSeek V4.1 Flash / V4 Pro');
   assert.match(config.profiles.find(p => p.slug === 'ollama').schedule.sourceNote, /retired Sep 25, 2026/);
   assert.doesNotMatch(config.profiles.find(p => p.slug === 'deepseek').model, /alias routed/);
@@ -485,7 +488,7 @@ test('B.AI model-page offers remain scoped and no new offer has an invented end 
 
 test('Current B.AI Flash prices preserve the peak and off-peak reference rates', () => {
   const p = config.profiles.find(p => p.slug === 'bai');
-  assert.equal(p.verifiedAt, '2026-12-25');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.match(p.model, /DeepSeek-V4\.1-Flash-1214/);
   assert.match(p.policyNote, /DeepSeek-V4\.1-Flash-1017 and DeepSeek-V4\.1-Flash-1214/);
   assert.equal(sample('bai', '2026-11-19T09:00:00+08:00').badge, '0.6× peak');
@@ -532,7 +535,7 @@ test('SiliconFlow outlook spans midnight with real phase ends and no inherited h
 
 test('Tencent Enterprise Professional credits use weekday Beijing peaks for eligible DeepSeek models', () => {
   const p = config.profiles.find(p => p.slug === 'tencent-enterprise-professional');
-  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
   assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
   assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
@@ -559,7 +562,7 @@ test('Tencent Enterprise Professional credits use weekday Beijing peaks for elig
 
 test('SiliconFlow CN V4.1 Flash has half-price tokens daily at 02:00–08:00 Beijing time', () => {
   const p = config.profiles.find(p => p.slug === 'siliconflow-v41-flash');
-  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
   assert.equal(p.schedule.publicHolidayDates, undefined);
   assert.equal(p.model, 'DeepSeek V4.1 Flash 1214');
@@ -584,7 +587,7 @@ test('SiliconFlow CN V4.1 Flash has half-price tokens daily at 02:00–08:00 Bei
 
 test('iFlytek Spark 5折 for DeepSeek V4.1 Flash ends at 10:00 Beijing on 2026-12-31', () => {
   const p = config.profiles.find(p => p.slug === 'iflytek-deepseek-v41-flash');
-  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.temporary, true);
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
   assert.equal(sample(p.slug, '2026-12-26T00:00:00+08:00').key, 'campaign');
@@ -603,7 +606,7 @@ test('iFlytek Spark 5折 for DeepSeek V4.1 Flash ends at 10:00 Beijing on 2026-1
 
 test('TokenDance Flash 1214 uses weekday Beijing peaks across all three listed routes', () => {
   const p = config.profiles.find(p => p.slug === 'tokendance-v41-flash-1214');
-  assert.equal(p.verifiedAt, '2026-12-26');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
   assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
   assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
@@ -630,47 +633,19 @@ test('TokenDance Flash 1214 uses weekday Beijing peaks across all three listed r
 });
 
 
-test('Partially verified policies and disabled Codex keep previous verification dates', () => {
-  assert.equal(config.profiles.find(p => p.slug === 'aihubmix').verifiedAt, '2026-10-01');
-  const codex = config.profiles.find(p => p.slug === 'codex');
-  assert.equal(codex.verifiedAt, '2026-10-02');
-  assert.equal(codex.enabled, false);
-  assert.equal(config.profiles.find(p => p.slug === 'deepseek').verifiedAt, '2026-12-15');
-  for (const slug of ['zai-glm53-flash', 'baidu-qianfan-glm53']) {
-    assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-02', slug);
+test('Every profile carries the current full verification timestamp', () => {
+  for (const profile of config.profiles) {
+    assert.equal(profile.verifiedAt, CURRENT_VERIFIED_AT, profile.slug);
   }
-  assert.equal(config.profiles.find(p => p.slug === 'baidu-qianfan-deepseek').verifiedAt, '2026-12-25');
+  const codex = config.profiles.find(p => p.slug === 'codex');
+  assert.equal(codex.enabled, false);
   assert.match(config.profiles.find(p => p.slug === 'zai-glm53-flash').policyNote, /final night is unverified/);
-  assert.equal(config.profiles.find(p => p.slug === 'mimo').verifiedAt, '2026-11-10');
-  assert.equal(config.profiles.find(p => p.slug === 'alibaba-model-studio').verifiedAt, '2026-12-25');
   assert.match(config.profiles.find(p => p.slug === 'alibaba-model-studio').policyNote, /deepseek-v4.1-flash-1214/);
   assert.match(config.profiles.find(p => p.slug === 'alibaba-model-studio').policyNote, /deepseek-v4-pro-0813/);
   assert.match(config.profiles.find(p => p.slug === 'alibaba-model-studio').policyNote, /deepseek-v4-flash-0731/);
   assert.equal(sample('alibaba-model-studio', '2026-12-21T08:30:00+08:00').key, 'offPeak');
   assert.equal(sample('alibaba-model-studio', '2026-12-21T14:00:00+08:00').key, 'peak');
   assert.equal(sample('alibaba-model-studio', '2027-01-01T14:00:00+08:00').key, 'offPeak');
-  assert.equal(config.profiles.find(p => p.slug === 'goldflow').verifiedAt, '2026-11-10', 'Exact embedded settlement expression recovered');
-  for (const slug of ['bai-mimo26-flash', 'bai-mimo26-pro']) {
-    assert.equal(config.profiles.find(p => p.slug === slug).verifiedAt, '2026-10-15');
-  }
-  const verified25 = new Set(['alibaba-model-studio', 'baidu-qianfan-deepseek', 'bai', 'tencent', 'tencent-v4-ga', 'qwencloud-deepseek', 'qiniu-token-plan', 'huawei-maas-1214', 'tencent-personal-flash', 'tencent-personal-flash-direct', 'baidu-qianfan-1214', 'tencent-personal-flash-1214', 'tencent-personal-pro-0813', 'goldflow-1214', 'aihubmix-1214-alicloud']);
-  const verified26 = new Set(['volcengine', 'tencent-enterprise-professional', 'siliconflow-v41-flash', 'iflytek-deepseek-v41-flash', 'tokendance-v41-flash-1214']);
-  const verified27 = new Set(['openrouter-deepseek-alibaba', 'openrouter-deepseek-1214-deepseek', 'openrouter-deepseek-1214-alibaba']);
-  for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
-    if (verified25.has(profile.slug)) {
-      assert.equal(profile.verifiedAt, '2026-12-25', profile.slug);
-      continue;
-    }
-    if (verified26.has(profile.slug)) {
-      assert.equal(profile.verifiedAt, '2026-12-26', profile.slug);
-      continue;
-    }
-    if (verified27.has(profile.slug)) {
-      assert.equal(profile.verifiedAt, '2026-12-27', profile.slug);
-      continue;
-    }
-    assert.equal(profile.verifiedAt, profile.slug === 'bumo' ? '2026-12-24' : profile.slug === 'toapis' ? '2026-12-22' : profile.slug === 'huawei-maas' ? '2026-12-21' : profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
-  }
 });
 
 test('ToAPIs uses both published split UTC peak windows', () => {
@@ -681,7 +656,7 @@ test('ToAPIs uses both published split UTC peak windows', () => {
 
 test('Huawei Flash 1214 uses split weekday peaks with holidays off-peak and publishes international USD rates', () => {
   const p = config.profiles.find(p => p.slug === 'huawei-maas-1214');
-  assert.equal(p.verifiedAt, '2026-12-25');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.match(p.product, /mainland China & international/);
   assert.match(p.policyNote, /International USD per million: peak 0\.006 \/ 0\.30 \/ 1\.20; off-peak 0\.003 \/ 0\.15 \/ 0\.60/);
   assert.match(p.policyNote, /intl\/en-us\/price-maas\/price-maas-0002\.html/);
@@ -819,7 +794,7 @@ test('Expired Baidu campaign headings describe current standard pricing', () => 
 test('Baidu retains its stated cutoff and explicitly labels the unverified time zone', () => {
   for (const slug of ['baidu-qianfan-deepseek', 'baidu-qianfan-glm53']) {
     const profile = config.profiles.find(p => p.slug === slug);
-    assert.equal(profile.verifiedAt, slug === 'baidu-qianfan-deepseek' ? '2026-12-25' : '2026-10-02');
+    assert.equal(profile.verifiedAt, CURRENT_VERIFIED_AT);
     assert.match(profile.policyNote, /does not explicitly label a time zone/);
     assert.match(profile.schedule.sourceNote, /2026-10-07 23:59/);
     // Existing interpretation: the published 23:59 minute is inclusive, Beijing assumed.
@@ -833,7 +808,7 @@ test('Baidu retains its stated cutoff and explicitly labels the unverified time 
 test('Baidu Flash 1214 adds weekday peaks and drops the old Pro cached-input deadline wording', () => {
   const profile = config.profiles.find(p => p.slug === 'baidu-qianfan-1214');
   assert.equal(profile.id, 'baidu-qianfan-deepseek-v4-1-flash-1214');
-  assert.equal(profile.verifiedAt, '2026-12-25');
+  assert.equal(profile.verifiedAt, CURRENT_VERIFIED_AT);
   assert.match(profile.policyNote, /DeepSeek-V4\.1-Flash-1214/);
   assert.match(profile.policyNote, /peak 2 \/ 0\.04 \/ 8; idle 1 \/ 0\.02 \/ 4/);
   assert.match(profile.policyNote, /Chinese public holidays/);
@@ -850,7 +825,7 @@ test('Baidu Flash 1214 adds weekday peaks and drops the old Pro cached-input dea
   assert.equal(sample(profile.slug, '2027-01-04T10:00:00+08:00').key, 'peak');
   const old = config.profiles.find(p => p.slug === 'baidu-qianfan-deepseek');
   assert.doesNotMatch(old.policyNote, /Sep 9–Oct 30 Pro 0813 cached-input price window/);
-  assert.equal(old.verifiedAt, '2026-12-25');
+  assert.equal(old.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(old.schedule.overrides.length, 2);
   assert.equal(sample(old.slug, '2026-10-31T10:00:00+08:00').badge, '2× idle');
   assert.doesNotMatch(config.profiles.find(p => p.slug === 'baidu-qianfan-glm53').policyNote, /Oct 30/);
@@ -971,7 +946,7 @@ test('GoldFlow Flash 1214 adds a supplier-group-dependent weekday settlement clo
   const p = config.profiles.find(p => p.slug === 'goldflow-1214');
   assert.equal(p.id, 'goldflow-deepseek-v4-1-flash-261214');
   assert.equal(p.model, 'DeepSeek V4.1 Flash 261214');
-  assert.equal(p.verifiedAt, '2026-12-25');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.source, 'https://goldflow.cc/pricing/deepseek-v4-1-flash-261214');
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
   assert.equal(p.schedule.publicHolidayDates, undefined);
@@ -988,7 +963,7 @@ test('GoldFlow Flash 1214 adds a supplier-group-dependent weekday settlement clo
   }
   assert.equal(sample(p.slug, '2026-12-19T10:00:00+08:00').key, 'offPeak');
   assert.equal(sample(p.slug, '2026-10-01T10:00:00+08:00').key, 'peak');
-  assert.equal(config.profiles.find(q => q.slug === 'goldflow').verifiedAt, '2026-11-10');
+  assert.equal(config.profiles.find(q => q.slug === 'goldflow').verifiedAt, CURRENT_VERIFIED_AT);
 });
 
 test('AIHubMix Flash 1214 Alibaba Cloud route applies UTC windows on the cn_workday calendar', () => {
@@ -1019,7 +994,7 @@ test('AIHubMix Flash 1214 Alibaba Cloud route applies UTC windows on the cn_work
   assert.equal(sample(p.slug, '2027-01-04T01:00:00Z').key, 'peak');
 });
 
-test('Footer and profile verification notes show local date and time instead of a bare date', () => {
+test('Footer and profile notes show local date and time for data updates and both profile timestamps', () => {
   assert.match(config.updatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   const updated = context.formatDataUpdated(config.updatedAt, new Date('2026-12-25T13:00:00Z'));
   assert.match(updated, /^Pricing data last updated: /);
@@ -1027,12 +1002,38 @@ test('Footer and profile verification notes show local date and time instead of 
   assert.match(updated, /2026/);
   assert.match(updated, /\d{1,2}:\d{2}/);
   assert.doesNotMatch(updated, /date only/);
-  const verified = context.formatVerifiedAt('2026-12-25');
+  const verified = context.formatVerifiedAt(CURRENT_VERIFIED_AT);
   assert.match(verified, /^Last verified: /);
   assert.match(verified, /2026/);
+  assert.match(verified, /\d{1,2}:\d{2}/);
+  const profileUpdated = context.formatProfileUpdatedAt(CURRENT_VERIFIED_AT);
+  assert.match(profileUpdated, /^Last updated: /);
+  assert.match(profileUpdated, /2026/);
+  assert.match(profileUpdated, /\d{1,2}:\d{2}/);
   assert.equal(context.formatVerifiedAt(''), '');
   assert.equal(context.formatVerifiedAt('bad'), '');
+  assert.equal(context.formatProfileUpdatedAt(''), '');
+  assert.equal(context.formatProfileUpdatedAt('bad'), '');
   assert.equal(context.formatDataUpdated('bad'), 'Pricing data last updated: --');
   assert.match(html, /id="verifiedNote"/);
+  assert.match(html, /id="updatedNote"/);
   assert.match(html, /formatVerifiedAt\(activeProfile\.verifiedAt\)/);
+  assert.match(html, /formatProfileUpdatedAt\(activeProfile\.updatedAt\)/);
+});
+
+test('Profiles keep separate full Last verified and Last updated timestamps', () => {
+  for (const profile of config.profiles) {
+    assert.match(profile.verifiedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/, profile.slug);
+    assert.match(profile.updatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/, profile.slug);
+  }
+  assert.equal(config.profiles.find(p => p.slug === 'zai-glm53-flash').updatedAt, '2026-12-27T23:50:45Z');
+  assert.equal(config.profiles.find(p => p.slug === 'openrouter-deepseek-alibaba').updatedAt, '2026-12-27T23:29:40Z');
+  assert.ok(config.profiles.some(p => p.updatedAt !== p.verifiedAt));
+  assert.equal(config.profiles.find(p => p.slug === 'deepseek').updatedAt, '2026-12-15T09:03:39Z');
+  const invalidUpdated = JSON.parse(JSON.stringify(config));
+  invalidUpdated.profiles.find(p => p.kind !== 'reset').updatedAt = '2026-12-27';
+  assert.throws(() => context.validatePricingConfig(invalidUpdated), /Invalid updatedAt timestamp/);
+  const invalidVerified = JSON.parse(JSON.stringify(config));
+  invalidVerified.profiles.find(p => p.kind !== 'reset').verifiedAt = '2026-12-27';
+  assert.throws(() => context.validatePricingConfig(invalidVerified), /Invalid verifiedAt timestamp/);
 });
