@@ -78,6 +78,7 @@ test('New OpenRouter clocks match official endpoint snapshots and inclusive/excl
   for (const snapshot of audit.sourceSnapshots) {
     const p = config.profiles.find(p => p.id === snapshot.profileId);
     assert.equal(p.source, snapshot.url);
+    if (p.id === 'openrouter-alibaba-deepseek-v4-1-flash') continue;
     if (p.id.startsWith('openrouter-tencent-')) {
       assert.equal(p.enabled, false);
       assert.match(p.disabledReason, /endpoint catalog is empty/);
@@ -114,6 +115,41 @@ test('New OpenRouter clocks match official endpoint snapshots and inclusive/excl
         assert.notEqual(sample(p.slug, new Date(end).toISOString()).key, key);
       }
     }
+  }
+});
+
+test('OpenRouter Flash 1214 routes and the revalidated undated Alibaba route use weekday UTC peaks', () => {
+  const cases = [
+    { slug: 'openrouter-deepseek-alibaba', modelId: 'deepseek/deepseek-v4.1-flash', tag: 'alibaba', peak: '0.18/0.0036/0.72', offPeak: '0.09/0.0018/0.36' },
+    { slug: 'openrouter-deepseek-1214-deepseek', modelId: 'deepseek/deepseek-v4.1-flash-1214', tag: 'deepseek', peak: '0.30/0.006/1.20', offPeak: '0.15/0.003/0.60' },
+    { slug: 'openrouter-deepseek-1214-alibaba', modelId: 'deepseek/deepseek-v4.1-flash-1214', tag: 'alibaba', peak: '0.33/0.0066/1.32', offPeak: '0.165/0.0033/0.66' }
+  ];
+  for (const c of cases) {
+    const p = config.profiles.find(profile => profile.slug === c.slug);
+    assert.ok(p, c.slug);
+    assert.equal(p.verifiedAt, '2026-12-27', c.slug);
+    assert.equal(p.source, 'https://openrouter.ai/api/v1/models/' + c.modelId + '/endpoints', c.slug);
+    assert.deepEqual(p.routing, { only: [c.tag], allow_fallbacks: false }, c.slug);
+    assert.equal(p.schedule.timeZone, 'UTC', c.slug);
+    assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5], c.slug);
+    assert.deepEqual(p.schedule.peakWindows, [{ start: '01:00', end: '04:00' }, { start: '06:00', end: '10:00' }], c.slug);
+    assert.equal(p.schedule.publicHolidayDates, undefined, c.slug);
+    assert.equal(p.schedule.overrides, undefined, c.slug);
+    assert.ok(p.policyNote.includes(c.modelId), c.slug);
+    assert.ok(p.policyNote.includes(c.tag), c.slug);
+    assert.match(p.policyNote, /weekdays only/, c.slug);
+    assert.match(p.policyNote, /no public-holiday exception/, c.slug);
+    assert.match(p.policyNote, /half-open/, c.slug);
+    assert.match(p.policyNote, /at the request instant/, c.slug);
+    assert.ok(p.policyNote.includes('peak ' + c.peak), c.slug);
+    assert.ok(p.policyNote.includes('off-peak ' + c.offPeak), c.slug);
+    assert.equal(p.periods.offPeak.badge, '0.5× peak', c.slug);
+    for (const [time, key] of [['00:59:59', 'offPeak'], ['01:00:00', 'peak'], ['03:59:59', 'peak'], ['04:00:00', 'offPeak'], ['05:59:59', 'offPeak'], ['06:00:00', 'peak'], ['09:59:59', 'peak'], ['10:00:00', 'offPeak'], ['23:59:59', 'offPeak']]) {
+      assert.equal(sample(p.slug, '2026-12-28T' + time + 'Z').key, key, c.slug + ' Monday ' + time);
+    }
+    assert.equal(sample(p.slug, '2026-12-26T02:00:00Z').key, 'offPeak', c.slug + ' Saturday');
+    assert.equal(sample(p.slug, '2026-12-27T07:00:00Z').key, 'offPeak', c.slug + ' Sunday');
+    assert.equal(sample(p.slug, '2027-01-01T02:00:00Z').key, 'peak', c.slug + ' weekday without a holiday exception');
   }
 });
 
@@ -619,6 +655,7 @@ test('Partially verified policies and disabled Codex keep previous verification 
   }
   const verified25 = new Set(['alibaba-model-studio', 'baidu-qianfan-deepseek', 'bai', 'tencent', 'tencent-v4-ga', 'qwencloud-deepseek', 'qiniu-token-plan', 'huawei-maas-1214', 'tencent-personal-flash', 'tencent-personal-flash-direct', 'baidu-qianfan-1214', 'tencent-personal-flash-1214', 'tencent-personal-pro-0813', 'goldflow-1214', 'aihubmix-1214-alicloud']);
   const verified26 = new Set(['volcengine', 'tencent-enterprise-professional', 'siliconflow-v41-flash', 'iflytek-deepseek-v41-flash', 'tokendance-v41-flash-1214']);
+  const verified27 = new Set(['openrouter-deepseek-alibaba', 'openrouter-deepseek-1214-deepseek', 'openrouter-deepseek-1214-alibaba']);
   for (const profile of config.profiles.filter(p => !['aihubmix', 'codex', 'deepseek', 'zai-glm53-flash', 'baidu-qianfan-deepseek', 'baidu-qianfan-glm53', 'goldflow', 'alibaba-model-studio', 'bai-mimo26-flash', 'bai-mimo26-pro'].includes(p.slug))) {
     if (verified25.has(profile.slug)) {
       assert.equal(profile.verifiedAt, '2026-12-25', profile.slug);
@@ -628,7 +665,11 @@ test('Partially verified policies and disabled Codex keep previous verification 
       assert.equal(profile.verifiedAt, '2026-12-26', profile.slug);
       continue;
     }
-    assert.equal(profile.verifiedAt, profile.slug === 'bumo' ? '2026-12-24' : profile.slug === 'toapis' ? '2026-12-22' : profile.slug === 'huawei-maas' ? '2026-12-21' : profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'openrouter-deepseek-alibaba' ? '2026-12-15' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
+    if (verified27.has(profile.slug)) {
+      assert.equal(profile.verifiedAt, '2026-12-27', profile.slug);
+      continue;
+    }
+    assert.equal(profile.verifiedAt, profile.slug === 'bumo' ? '2026-12-24' : profile.slug === 'toapis' ? '2026-12-22' : profile.slug === 'huawei-maas' ? '2026-12-21' : profile.slug === 'alibaba-confidential' ? '2026-12-19' : profile.slug === 'alibaba-deepseek' ? '2026-12-18' : profile.slug === 'zai-glm54' ? '2026-12-08' : profile.slug.startsWith('zabio-') ? '2026-11-25' : profile.slug === 'sference' ? '2026-11-22' : profile.slug === 'tencent-adp' ? '2026-11-21' : profile.slug.startsWith('turing-') ? '2026-11-20' : '2026-11-10', profile.slug);
   }
 });
 

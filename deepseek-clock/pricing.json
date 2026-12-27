@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:23:13Z",
+  "updatedAt": "2026-12-27T23:28:41Z",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -2891,8 +2891,8 @@
       "shortName": "OR",
       "title": "OpenRouter Alibaba Flash route pricing clock",
       "subtitle": "Route-specific API pricing in your local time",
-      "kicker": "50% off token prices during daily off-peak hours",
-      "policyNote": "Applies only to OpenRouter model deepseek/deepseek-v4.1-flash on endpoint alibaba, not other OpenRouter routes or Alibaba’s direct API. Pin provider.only to [\"alibaba\"] and set provider.allow_fallbacks=false. Daily UTC 00:00–14:00 peak, 14:00–00:00 off-peak, including weekends and holidays. Endpoint metadata gives inclusive starts/exclusive ends. USD per 1M input/cache/output: peak 0.18/0.0036/0.72; off-peak 0.09/0.0018/0.36. These are token rates, not total account charges. Billing-time boundary semantics and effective/end dates are not published by this metadata; check current route prices and actual usage charges.",
+      "kicker": "50% off token prices outside weekday UTC peaks",
+      "policyNote": "Applies only to OpenRouter model deepseek/deepseek-v4.1-flash on endpoint alibaba, not other OpenRouter routes or Alibaba’s direct API. Pin provider.only to [\"alibaba\"] and set provider.allow_fallbacks=false. Endpoint metadata now schedules Monday–Friday UTC peaks 01:00–04:00 and 06:00–10:00; weekends and all other hours are off-peak. The utc_days restriction lists weekdays only and states no public-holiday exception. Windows are half-open (inclusive start, exclusive end), and OpenRouter documents evaluating utc_days at the request instant. USD per 1M input/cache/output: peak 0.18/0.0036/0.72; off-peak 0.09/0.0018/0.36. These are token rates, not total account charges. Effective and end dates are not published by this metadata; check current route prices and actual usage charges.",
       "routing": {
         "only": [
           "alibaba"
@@ -2901,14 +2901,16 @@
       },
       "schedule": {
         "timeZone": "UTC",
-        "peakDays": [0, 1, 2, 3, 4, 5, 6],
+        "peakDays": [1, 2, 3, 4, 5],
         "peakWindows": [
-          { "start": "00:00", "end": "14:00" }
+          { "start": "01:00", "end": "04:00" },
+          { "start": "06:00", "end": "10:00" }
         ],
         "windowName": "peak",
-        "sourceTitle": "Peak endpoint hours (UTC):",
-        "sourceWindows": "00:00–14:00",
-        "sourceNote": "Official pricing.overrides for Alibaba endpoint only; no utc_days means daily. Half-price 14:00–00:00 UTC. Do not reuse direct Alibaba or DeepSeek clocks. No published effective/end date."
+        "offDayName": "Weekend",
+        "sourceTitle": "Weekday peak endpoint hours (UTC):",
+        "sourceWindows": "01:00–04:00 · 06:00–10:00",
+        "sourceNote": "Official pricing.overrides for Alibaba endpoint only · utc_days Monday–Friday · weekends and other hours off-peak · half-open UTC windows · no published effective/end date"
       },
       "periods": {
         "peak": {
@@ -2925,7 +2927,101 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints",
-      "verifiedAt": "2026-12-15"
+      "verifiedAt": "2026-12-27"
+    },
+    {
+      "id": "openrouter-deepseek-v4-1-flash-1214-deepseek",
+      "slug": "openrouter-deepseek-1214-deepseek",
+      "provider": "OpenRouter",
+      "model": "DeepSeek V4.1 Flash 1214 · DeepSeek route",
+      "product": "API · pinned endpoint only",
+      "shortName": "OR",
+      "title": "OpenRouter DeepSeek Flash 1214 route pricing clock",
+      "subtitle": "Route-specific API pricing in your local time",
+      "kicker": "50% off token prices outside weekday UTC peaks",
+      "policyNote": "Applies only to OpenRouter model deepseek/deepseek-v4.1-flash-1214 on endpoint deepseek, not other OpenRouter routes or DeepSeek’s direct API. Pin provider.only to [\"deepseek\"] and set provider.allow_fallbacks=false. Endpoint metadata schedules Monday–Friday UTC peaks 01:00–04:00 and 06:00–10:00; weekends and all other hours are off-peak. The utc_days restriction lists weekdays only and states no public-holiday exception. Windows are half-open (inclusive start, exclusive end), and OpenRouter documents evaluating utc_days at the request instant. USD per 1M input/cache/output: peak 0.30/0.006/1.20; off-peak 0.15/0.003/0.60. These are token rates, not total account charges. Effective and end dates are not published by this metadata; check current route prices and actual usage charges.",
+      "routing": {
+        "only": [
+          "deepseek"
+        ],
+        "allow_fallbacks": false
+      },
+      "schedule": {
+        "timeZone": "UTC",
+        "peakDays": [1, 2, 3, 4, 5],
+        "peakWindows": [
+          { "start": "01:00", "end": "04:00" },
+          { "start": "06:00", "end": "10:00" }
+        ],
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Weekday peak endpoint hours (UTC):",
+        "sourceWindows": "01:00–04:00 · 06:00–10:00",
+        "sourceNote": "Official pricing.overrides for DeepSeek endpoint only · utc_days Monday–Friday · weekends and other hours off-peak · half-open UTC windows · no published effective/end date"
+      },
+      "periods": {
+        "peak": {
+          "name": "Endpoint peak token rate",
+          "status": "Peak token rate on the pinned endpoint",
+          "badge": "1× peak",
+          "detail": "Only the named OpenRouter endpoint; other routes can charge differently."
+        },
+        "offPeak": {
+          "name": "Endpoint off-peak token rate",
+          "status": "Off-peak token rate on the pinned endpoint",
+          "badge": "0.5× peak",
+          "detail": "50% below this endpoint’s peak input, cached-input and output prices."
+        }
+      },
+      "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
+      "verifiedAt": "2026-12-27"
+    },
+    {
+      "id": "openrouter-alibaba-deepseek-v4-1-flash-1214",
+      "slug": "openrouter-deepseek-1214-alibaba",
+      "provider": "OpenRouter",
+      "model": "DeepSeek V4.1 Flash 1214 · Alibaba route",
+      "product": "API · pinned endpoint only",
+      "shortName": "OR",
+      "title": "OpenRouter Alibaba Flash 1214 route pricing clock",
+      "subtitle": "Route-specific API pricing in your local time",
+      "kicker": "50% off token prices outside weekday UTC peaks",
+      "policyNote": "Applies only to OpenRouter model deepseek/deepseek-v4.1-flash-1214 on endpoint alibaba, not other OpenRouter routes or Alibaba’s direct API. Pin provider.only to [\"alibaba\"] and set provider.allow_fallbacks=false. Endpoint metadata schedules Monday–Friday UTC peaks 01:00–04:00 and 06:00–10:00; weekends and all other hours are off-peak. The utc_days restriction lists weekdays only and states no public-holiday exception. Windows are half-open (inclusive start, exclusive end), and OpenRouter documents evaluating utc_days at the request instant. USD per 1M input/cache/output: peak 0.33/0.0066/1.32; off-peak 0.165/0.0033/0.66. These are token rates, not total account charges. Effective and end dates are not published by this metadata; check current route prices and actual usage charges.",
+      "routing": {
+        "only": [
+          "alibaba"
+        ],
+        "allow_fallbacks": false
+      },
+      "schedule": {
+        "timeZone": "UTC",
+        "peakDays": [1, 2, 3, 4, 5],
+        "peakWindows": [
+          { "start": "01:00", "end": "04:00" },
+          { "start": "06:00", "end": "10:00" }
+        ],
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Weekday peak endpoint hours (UTC):",
+        "sourceWindows": "01:00–04:00 · 06:00–10:00",
+        "sourceNote": "Official pricing.overrides for Alibaba endpoint only · utc_days Monday–Friday · weekends and other hours off-peak · half-open UTC windows · no published effective/end date"
+      },
+      "periods": {
+        "peak": {
+          "name": "Endpoint peak token rate",
+          "status": "Peak token rate on the pinned endpoint",
+          "badge": "1× peak",
+          "detail": "Only the named OpenRouter endpoint; other routes can charge differently."
+        },
+        "offPeak": {
+          "name": "Endpoint off-peak token rate",
+          "status": "Off-peak token rate on the pinned endpoint",
+          "badge": "0.5× peak",
+          "detail": "50% below this endpoint’s peak input, cached-input and output prices."
+        }
+      },
+      "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
+      "verifiedAt": "2026-12-27"
     },
     {
       "id": "bumo-deepseek",
