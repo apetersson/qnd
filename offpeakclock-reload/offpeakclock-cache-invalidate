@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+ENV_FILE=${OFFPEAKCLOCK_RELOAD_ENV:-/etc/offpeakclock-reload.env}
+if [ ! -r "$ENV_FILE" ]; then
+    echo "Cannot read $ENV_FILE" >&2
+    exit 1
+fi
+# shellcheck disable=SC1090
+. "$ENV_FILE"
+: "${OFFPEAKCLOCK_RELOAD_TOKEN:?OFFPEAKCLOCK_RELOAD_TOKEN is not set}"
+URL=${OFFPEAKCLOCK_RELOAD_URL:-https://offpeakclock.com/_offpeakclock/reload}
+curl -fsS --max-time 40 -X POST \
+    -H "Authorization: Bearer $OFFPEAKCLOCK_RELOAD_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{}' \
+    "$URL"
+echo
