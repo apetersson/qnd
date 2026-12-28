@@ -604,7 +604,7 @@ test('iFlytek Spark 5折 for DeepSeek V4.1 Flash ends at 10:00 Beijing on 2026-1
   assert.match(p.kicker, /5折 until 2026-12-31 10:00 Beijing/);
 });
 
-test('TokenDance Flash 1214 uses weekday Beijing peaks across all three listed routes', () => {
+test('TokenDance Flash 1214 uses weekday Beijing peaks and agentuniverse discounted rates', () => {
   const p = config.profiles.find(p => p.slug === 'tokendance-v41-flash-1214');
   assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
@@ -623,12 +623,22 @@ test('TokenDance Flash 1214 uses weekday Beijing peaks across all three listed r
   assert.match(p.policyNote, /lists three routes/);
   assert.match(p.policyNote, /Monday–Friday/);
   assert.match(p.policyNote, /no Chinese-public-holiday exception/);
+  assert.match(p.policyNote, /agentuniverse route currently shows a 20% discount/);
+  assert.match(p.policyNote, /1\.60 \/ 0\.032 \/ 6\.40/);
+  assert.match(p.policyNote, /0\.80 \/ 0\.016 \/ 3\.20/);
+  assert.match(p.policyNote, /Ark and deepseek list rates/);
   assert.match(p.policyNote, /2 \/ 0\.04 \/ 8/);
   assert.match(p.policyNote, /1 \/ 0\.02 \/ 4/);
+  assert.match(p.policyNote, /No discount cutoff is shown/);
   assert.match(p.policyNote, /deepseek-v4\.1-flash-1017/);
-  assert.match(p.schedule.sourceNote, /all three listed routes/);
+  assert.match(p.schedule.sourceNote, /three listed routes/);
+  assert.match(p.schedule.sourceNote, /agentuniverse currently 20% off list/);
+  assert.match(p.schedule.sourceNote, /peak 1\.6\/0\.032\/6\.4/);
+  assert.match(p.schedule.sourceNote, /off-peak 0\.8\/0\.016\/3\.2/);
   assert.equal(p.periods.peak.badge, '2× off-peak');
   assert.equal(p.periods.offPeak.badge, '1× off-peak');
+  assert.match(p.periods.peak.detail, /agentuniverse 20% lower: CNY 1\.60 \/ 0\.032 \/ 6\.40/);
+  assert.match(p.periods.offPeak.detail, /agentuniverse 20% lower: CNY 0\.80 \/ 0\.016 \/ 3\.20/);
   assert.equal(p.source, 'https://tokendance.space/models/deepseek-v4.1-flash-1214');
 });
 
@@ -1028,6 +1038,7 @@ test('Profiles keep separate full Last verified and Last updated timestamps', ()
   }
   assert.equal(config.profiles.find(p => p.slug === 'zai-glm53-flash').updatedAt, '2026-12-27T23:50:45Z');
   assert.equal(config.profiles.find(p => p.slug === 'openrouter-deepseek-alibaba').updatedAt, '2026-12-27T23:29:40Z');
+  assert.equal(config.profiles.find(p => p.slug === 'tokendance-v41-flash-1214').updatedAt, '2026-12-28T09:11:07Z');
   assert.ok(config.profiles.some(p => p.updatedAt !== p.verifiedAt));
   assert.equal(config.profiles.find(p => p.slug === 'deepseek').updatedAt, '2026-12-15T09:03:39Z');
   const invalidUpdated = JSON.parse(JSON.stringify(config));
