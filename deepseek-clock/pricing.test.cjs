@@ -643,13 +643,13 @@ test('TokenDance Flash 1214 uses weekday Beijing peaks and agentuniverse discoun
 });
 
 
-test('Every checked profile carries the current full verification timestamp', () => {
+test('Every checked profile is at least as fresh as the current audit timestamp', () => {
   for (const profile of config.profiles) {
     if (profile.slug === 'bumo') {
       assert.equal(profile.verifiedAt, '2026-12-29T09:07:20Z', 'Bumo source was unavailable on 2026-12-30');
       continue;
     }
-    assert.equal(profile.verifiedAt, CURRENT_VERIFIED_AT, profile.slug);
+    assert.ok(profile.verifiedAt >= CURRENT_VERIFIED_AT, profile.slug);
   }
   const codex = config.profiles.find(p => p.slug === 'codex');
   assert.equal(codex.enabled, false);
@@ -1031,6 +1031,37 @@ test('AIHubMix Flash 1214 Alibaba Cloud route applies UTC windows on the cn_work
   assert.equal(sample(p.slug, '2026-10-01T01:00:00Z').key, 'offPeak');
   assert.equal(sample(p.slug, '2027-01-01T01:00:00Z').key, 'offPeak');
   assert.equal(sample(p.slug, '2027-01-04T01:00:00Z').key, 'peak');
+});
+
+test('Openference discounts Flash 1214 Uncensored on-demand rates 25% daily from 14:00 to 24:00 UTC', () => {
+  const p = config.profiles.find(p => p.slug === 'openference-uncensored-1214');
+  assert.ok(p);
+  assert.equal(p.provider, 'Openference');
+  assert.equal(p.model, 'DeepSeek V4.1 Flash 1214 Uncensored');
+  assert.equal(p.product, 'On-demand API credits');
+  assert.equal(p.source, 'https://openference.com/models/DeepSeek-V4.1-Flash-1214-Uncensored');
+  assert.ok(p.verifiedAt >= CURRENT_VERIFIED_AT);
+  assert.equal(p.schedule.timeZone, 'UTC');
+  assert.deepEqual(p.schedule.peakDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '00:00', end: '14:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  assert.match(p.policyNote, /DeepSeek-V4\.1-Flash-1214-Uncensored/);
+  assert.match(p.policyNote, /25% off daily UTC 14:00–24:00/);
+  assert.match(p.policyNote, /standard 0\.30\/1\.20\/0\.10/);
+  assert.match(p.policyNote, /off-peak 0\.225\/0\.90\/0\.075/);
+  assert.match(p.policyNote, /on-demand credit usage/);
+  assert.match(p.policyNote, /plan allowances meter this model at standard rates/);
+  assert.match(p.policyNote, /No published end date/);
+  for (const [instant, key] of [
+    ['2026-12-30T13:59:59Z', 'peak'], ['2026-12-30T14:00:00Z', 'offPeak'],
+    ['2026-12-30T23:59:59Z', 'offPeak'], ['2026-12-31T00:00:00Z', 'peak'],
+    ['2026-12-31T13:59:59Z', 'peak'], ['2026-12-31T14:00:00Z', 'offPeak'],
+    ['2027-01-03T15:00:00Z', 'offPeak'], ['2027-01-04T01:00:00Z', 'peak']
+  ]) {
+    assert.equal(sample(p.slug, instant).key, key, instant);
+  }
+  assert.equal(sample(p.slug, '2026-12-31T13:00:00Z').badge, '1× standard');
+  assert.equal(sample(p.slug, '2026-12-31T14:00:00Z').badge, '25% off');
 });
 
 test('Footer and profile notes show local date and time for data updates and both profile timestamps', () => {
