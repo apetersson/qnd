@@ -643,8 +643,12 @@ test('TokenDance Flash 1214 uses weekday Beijing peaks and agentuniverse discoun
 });
 
 
-test('Every profile carries the current full verification timestamp', () => {
+test('Every checked profile carries the current full verification timestamp', () => {
   for (const profile of config.profiles) {
+    if (profile.slug === 'bumo') {
+      assert.equal(profile.verifiedAt, '2026-12-29T09:07:20Z', 'Bumo source was unavailable on 2026-12-30');
+      continue;
+    }
     assert.equal(profile.verifiedAt, CURRENT_VERIFIED_AT, profile.slug);
   }
   const codex = config.profiles.find(p => p.slug === 'codex');
@@ -688,7 +692,6 @@ test('QwenCloud Qwen keeps its daily UTC+8 night discount while DeepSeek moved t
     assert.match(p.source, /^https:\/\/docs\.qwencloud\.com\//);
     assert.match(p.policyNote, /Singapore region with Global deployment/);
     assert.match(p.policyNote, /automated scripts and application backends are excluded/);
-    assert.match(p.policyNote, /No published effective date or end date/);
     assert.equal(p.periodOverrides, undefined);
     assert.equal(sample(slug, '2026-10-25T14:00:00Z').key, 'offPeak');
     assert.equal(sample(slug, '2026-11-01T14:00:00Z').key, 'offPeak');
@@ -703,6 +706,7 @@ test('QwenCloud Qwen keeps its daily UTC+8 night discount while DeepSeek moved t
   assert.equal(q.periods.offPeak.badge, '0.4× credits');
   assert.match(q.policyNote, /Individual only/);
   assert.match(q.policyNote, /Team page does not publish this Qwen discount/);
+  assert.match(q.policyNote, /No published effective date or end date/);
   assert.ok(context.renderedOutlook('qwencloud', '2026-10-15T13:00:00Z').periods.length >= 3);
 
   const ds = config.profiles.find(p => p.slug === 'qwencloud-deepseek');
@@ -727,7 +731,32 @@ test('QwenCloud Qwen keeps its daily UTC+8 night discount while DeepSeek moved t
   assert.match(ds.policyNote, /deepseek-v4-flash-0731/);
   assert.match(ds.policyNote, /weekends \(even designated workdays\)/);
   assert.match(ds.policyNote, /Chinese public holidays/);
+  assert.match(ds.policyNote, /planned for Dec 18, 2026 at 00:00 UTC\+8/);
+  assert.match(ds.policyNote, /exact rollout time possibly varying/);
+  assert.match(ds.policyNote, /no published end date/);
   assert.ok(context.renderedOutlook('qwencloud-deepseek', '2026-12-21T08:30:00+08:00').periods.length >= 3);
+});
+
+test('QwenCloud pay-as-you-go API lists regional USD rates and the Dec 18 weekday schedule', () => {
+  const p = config.profiles.find(p => p.slug === 'qwencloud-api');
+  assert.ok(p);
+  assert.equal(p.provider, 'QwenCloud');
+  assert.equal(p.source, 'https://docs.qwencloud.com/models/deepseek-v4-1-flash');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.match(p.policyNote, /pay-as-you-go API, not Token Plan/);
+  assert.match(p.policyNote, /0\.15\/0\.003\/0\.60 vs peak 0\.30\/0\.006\/1\.20/);
+  assert.match(p.policyNote, /0\.141\/0\.003\/0\.565 vs peak 0\.283\/0\.006\/1\.131/);
+  assert.match(p.policyNote, /Dec 18, 2026 at 00:00 UTC\+8/);
+  assert.equal(sample('qwencloud-api', '2026-12-21T08:59:59+08:00').key, 'offPeak');
+  assert.equal(sample('qwencloud-api', '2026-12-21T09:00:00+08:00').key, 'peak');
+  assert.equal(sample('qwencloud-api', '2026-12-21T12:00:00+08:00').key, 'offPeak');
+  assert.equal(sample('qwencloud-api', '2026-12-21T14:00:00+08:00').key, 'peak');
+  assert.equal(sample('qwencloud-api', '2026-12-21T18:00:00+08:00').key, 'offPeak');
+  assert.equal(sample('qwencloud-api', '2026-12-19T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample('qwencloud-api', '2026-10-01T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample('qwencloud-api', '2027-01-04T10:00:00+08:00').key, 'peak');
+  assert.equal(p.periods.peak.badge, '≈2× off-peak');
+  assert.equal(p.periods.offPeak.badge, '1× off-peak');
 });
 
 test('Swarms night clock qualifies post-completion billing and per-model fees across DST', () => {
