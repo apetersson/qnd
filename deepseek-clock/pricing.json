@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-30T09:10:24Z",
+  "updatedAt": "2026-12-30T09:41:01Z",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -4644,6 +4644,57 @@
       "source": "https://tokendance.space/models/deepseek-v4.1-flash-1214",
       "verifiedAt": "2026-12-30T09:10:24Z",
       "updatedAt": "2026-12-28T09:11:07Z"
+    },
+    {
+      "id": "openference-deepseek-v41-flash-1214-uncensored",
+      "slug": "openference-uncensored-1214",
+      "provider": "Openference",
+      "model": "DeepSeek V4.1 Flash 1214 Uncensored",
+      "product": "On-demand API credits",
+      "shortName": "OF",
+      "title": "Openference Flash 1214 Uncensored pricing clock",
+      "subtitle": "On-demand token rates in your local time",
+      "kicker": "Uncensored Flash 1214 · 25% off daily 14:00–00:00 UTC",
+      "schedule": {
+        "timeZone": "UTC",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "00:00",
+            "end": "14:00"
+          }
+        ],
+        "windowName": "standard-rate",
+        "sourceTitle": "Standard-rate hours (UTC):",
+        "sourceWindows": "00:00–14:00",
+        "sourceNote": "Daily 14:00–24:00 UTC is off-peak (25% off); all other hours are standard rate. The official catalog lists no weekday filter. The discount applies to on-demand credits; plan allowances are metered at standard rates. No published end date; the announcement gives no effective date."
+      },
+      "periods": {
+        "peak": {
+          "name": "Standard token rate",
+          "status": "Standard token rate is active now",
+          "badge": "1× standard",
+          "detail": "USD per 1M input/output/cached input: 0.30 / 1.20 / 0.10. Minion and Boss plan allowances use standard rates."
+        },
+        "offPeak": {
+          "name": "Off-peak token rate",
+          "status": "25% off is active now",
+          "badge": "25% off",
+          "detail": "USD per 1M input/output/cached input: 0.225 / 0.90 / 0.075. On-demand credits only; plan allowances use standard rates."
+        }
+      },
+      "policyNote": "Openference API model DeepSeek-V4.1-Flash-1214-Uncensored (aliases deepseek-v4.1-flash-1214-uncensored, DeepSeek V4.1 Flash 1214 Uncensored). The official catalog at https://api.openference.com/v1/models gives 25% off daily UTC 14:00–24:00 with no weekday filter; all other hours are standard rate. USD per 1M input/output/cached input: standard 0.30/1.20/0.10; off-peak 0.225/0.90/0.075. The discount applies to on-demand credit usage; Minion and Boss plan allowances meter this model at standard rates. The same catalog lists 50% off for DeepSeek-V4.1-Flash-1214 and DeepSeek-V4-Pro-0813, which are separate models not covered by this profile. No published end date; the announcement gives no effective date. Billing-boundary and routing details are not stated.",
+      "source": "https://openference.com/models/DeepSeek-V4.1-Flash-1214-Uncensored",
+      "verifiedAt": "2026-12-30T09:41:01Z",
+      "updatedAt": "2026-12-30T09:41:01Z"
     }
   ]
 }
