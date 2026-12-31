@@ -263,22 +263,30 @@ test('Z.ai GLM-5.4 follows weekday Singapore credit boundaries', () => {
   assert.match(flash, /whether this stacks/);
 });
 
-test('Tencent personal Flash 1017 and 1214 flat offers run to Dec 31 noon; Pro 0813 has a 7折 window', () => {
-  for (const slug of ['tencent-personal-flash', 'tencent-personal-flash-1214']) {
-    assert.equal(sample(slug, '2026-12-15T00:00:00+08:00').badge, '0.15× peak');
-    assert.equal(sample(slug, '2026-12-31T11:59:59+08:00').badge, '0.15× peak');
-    assert.equal(sample(slug, '2026-12-31T12:00:00+08:00').badge, '0.5× peak');
-  }
-  assert.equal(sample('tencent-personal-flash', '2026-12-14T23:59:59+08:00').badge, '0.15× peak');
-  assert.equal(sample('tencent-personal-flash-1214', '2026-12-14T23:59:59+08:00').badge, '0.5× peak');
-  assert.equal(sample('tencent-personal-flash', '2026-12-04T00:00:00+08:00').badge, '0.15× peak');
-  assert.equal(sample('tencent-personal-flash-1214', '2026-12-14T23:59:59+08:00').key, 'offPeak');
+test('Tencent personal Flash promotions extend to Jan 8 2027 noon; Pro 0813 has a 7折 window', () => {
+  const flash = 'tencent-personal-flash';
+  const flash1214 = 'tencent-personal-flash-1214';
+  assert.equal(sample(flash, '2026-12-04T00:00:00+08:00').badge, '0.15× peak');
+  assert.equal(sample(flash, '2026-12-15T00:00:00+08:00').badge, '0.15× peak');
+  assert.equal(sample(flash, '2026-12-21T11:59:59+08:00').badge, '0.15× peak');
+  assert.equal(sample(flash, '2026-12-21T12:00:00+08:00').badge, '3折');
+  assert.equal(sample(flash, '2026-12-31T11:59:59+08:00').badge, '3折');
+  assert.equal(sample(flash, '2026-12-31T12:00:00+08:00').badge, '3折');
+  assert.equal(sample(flash, '2027-01-08T11:59:59+08:00').badge, '3折');
+  assert.equal(sample(flash, '2027-01-08T12:00:00+08:00').badge, '0.5× peak');
+  assert.equal(sample(flash1214, '2026-12-14T23:59:59+08:00').badge, '0.5× peak');
+  assert.equal(sample(flash1214, '2026-12-14T23:59:59+08:00').key, 'offPeak');
+  assert.equal(sample(flash1214, '2026-12-15T00:00:00+08:00').badge, '3折');
+  assert.equal(sample(flash1214, '2027-01-08T11:59:59+08:00').badge, '3折');
+  assert.equal(sample(flash1214, '2027-01-08T12:00:00+08:00').badge, '0.5× peak');
   assert.equal(sample('tencent-personal-pro-0813', '2026-12-03T23:59:59+08:00').badge, '0.5× peak');
   assert.equal(sample('tencent-personal-pro-0813', '2026-12-04T00:00:00+08:00').badge, '0.35× peak');
-  assert.equal(sample('tencent-personal-pro-0813', '2026-12-31T11:59:59+08:00').badge, '0.35× peak');
-  assert.equal(sample('tencent-personal-pro-0813', '2026-12-31T12:00:00+08:00').badge, '0.5× peak');
+  assert.equal(sample('tencent-personal-pro-0813', '2027-01-08T11:59:59+08:00').badge, '0.35× peak');
+  assert.equal(sample('tencent-personal-pro-0813', '2027-01-08T12:00:00+08:00').badge, '0.5× peak');
   assert.equal(sample('tencent-personal-flash-direct', '2026-12-15T11:59:59+08:00').badge, '1× peak');
   assert.match(config.profiles.find(p => p.slug === 'tencent-personal-flash-direct').policyNote, /Vendor-direct Flash 1214/);
+  assert.match(config.profiles.find(p => p.slug === flash).policyNote, /Dec 21 12:00 to Jan 8 12:00 Beijing: 3折/);
+  assert.match(config.profiles.find(p => p.slug === flash).policyNote, /cloud\.tencent\.cn\/document\/product\/1823\/140042/);
 });
 
 test('Sference uses Berlin local time in winter and summer', () => {
@@ -348,13 +356,13 @@ test('Qoder CN Flash remains free after the superseded September deadline', () =
 });
 
 test('Open-ended offers never display the search horizon as a campaign end', () => {
-  const result = context.renderedOutlook('bai-qwen38-flash', '2026-11-10T12:00:00+08:00');
+  const result = context.renderedOutlook('bai-qwen38-flash', '2027-01-05T12:00:00+08:00');
   assert.equal(result.periods.length, 1);
   assert.equal(result.periods[0].hasKnownEnd, false);
-  assert.match(result.html, /Now · Campaign · 80%/);
+  assert.match(result.html, /Now · Campaign · 70%/);
   assert.doesNotMatch(result.html, /h remaining|Oct 11|Oct 3/);
   assert.match(result.track, /width:100%/);
-  const arcs = context.campaignArc('bai-qwen38-flash', '2026-11-10T12:00:00+08:00');
+  const arcs = context.campaignArc('bai-qwen38-flash', '2027-01-05T12:00:00+08:00');
   assert.equal(arcs.length, 1);
   assert.equal(arcs[0].end - arcs[0].start, 24 * 3600000);
   assert.equal(arcs[0].actualEnd, null);
@@ -557,7 +565,34 @@ test('Tencent Enterprise Professional credits use weekday Beijing peaks for elig
   assert.match(p.policyNote, /2026-08-29 00:00 Beijing/);
   assert.match(p.policyNote, /2026-09-26 00:00 Beijing/);
   assert.match(p.policyNote, /lists only Hy4/);
+  assert.match(p.policyNote, /Nov 4 2026–Mar 31 2027 23:59:59 Beijing promotion lists only Hy4/);
+  assert.doesNotMatch(p.policyNote, /Nov 4–Dec 31 2026 23:59:59 Beijing promotion/);
   assert.match(p.schedule.sourceNote, /request reception time/);
+});
+
+test('Tencent TokenHub mainland China V4.1 Flash Economy uses weekday Beijing peaks', () => {
+  const p = config.profiles.find(p => p.slug === 'tencent-economy');
+  assert.ok(p);
+  assert.equal(p.id, 'tencent-tokenhub-deepseek-economy');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.source, 'https://cloud.tencent.com.cn/document/product/1823/130055');
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  for (const [time, key] of [['08:59:59', 'offPeak'], ['09:00:00', 'peak'], ['11:59:59', 'peak'], ['12:00:00', 'offPeak'], ['13:59:59', 'offPeak'], ['14:00:00', 'peak'], ['17:59:59', 'peak'], ['18:00:00', 'offPeak']]) {
+    assert.equal(sample(p.slug, '2026-12-21T' + time + '+08:00').key, key, time);
+  }
+  assert.equal(sample(p.slug, '2026-12-19T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample(p.slug, '2026-12-20T10:00:00+08:00').key, 'offPeak');
+  assert.equal(sample(p.slug, '2027-01-01T10:00:00+08:00').key, 'peak');
+  assert.equal(p.periods.peak.badge, '2× off-peak');
+  assert.equal(p.periods.offPeak.badge, '1× off-peak');
+  assert.match(p.policyNote, /deepseek-v4\.1-flash-economy/);
+  assert.match(p.policyNote, /0\.8 \/ 0\.016 \/ 3\.2/);
+  assert.match(p.policyNote, /1\.6 \/ 0\.032 \/ 6\.4/);
+  assert.match(p.policyNote, /request reception time/);
+  assert.match(p.policyNote, /No Chinese-public-holiday exception/);
 });
 
 test('SiliconFlow CN V4.1 Flash has half-price tokens daily at 02:00–08:00 Beijing time', () => {
@@ -585,23 +620,28 @@ test('SiliconFlow CN V4.1 Flash has half-price tokens daily at 02:00–08:00 Bei
   assert.equal(p.source, 'https://www.siliconflow.cn/pricing');
 });
 
-test('iFlytek Spark 5折 for DeepSeek V4.1 Flash ends at 10:00 Beijing on 2026-12-31', () => {
+test('iFlytek Spark 5折 for DeepSeek V4.1 Flash ends at 10:00 Beijing on 2027-01-31', () => {
   const p = config.profiles.find(p => p.slug === 'iflytek-deepseek-v41-flash');
   assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
   assert.equal(p.temporary, true);
   assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.equal(p.schedule.overrides.find(o => o.period === 'campaign').endAt, '2027-01-31T10:00:00+08:00');
   assert.equal(sample(p.slug, '2026-12-26T00:00:00+08:00').key, 'campaign');
   assert.equal(sample(p.slug, '2026-12-30T23:59:59+08:00').key, 'campaign');
   assert.equal(sample(p.slug, '2026-12-31T09:59:59+08:00').key, 'campaign');
-  assert.equal(sample(p.slug, '2026-12-31T10:00:00+08:00').key, 'peak');
+  assert.equal(sample(p.slug, '2026-12-31T10:00:00+08:00').key, 'campaign');
+  assert.equal(sample(p.slug, '2027-01-30T23:59:59+08:00').key, 'campaign');
+  assert.equal(sample(p.slug, '2027-01-31T09:59:59+08:00').key, 'campaign');
+  assert.equal(sample(p.slug, '2027-01-31T10:00:00+08:00').key, 'peak');
   assert.equal(sample(p.slug, '2026-12-25T23:59:59+08:00').key, 'peak');
-  assert.equal(sample(p.slug, '2026-12-31T02:00:00Z').key, 'peak');
+  assert.equal(sample(p.slug, '2027-01-31T02:00:00Z').key, 'peak');
   assert.match(p.policyNote, /xopdeepseek41flash1214/);
   assert.match(p.policyNote, /xopdeepseek41flash1017/);
-  assert.match(p.policyNote, /2026-12-31 10:00 Beijing/);
+  assert.match(p.policyNote, /2027-01-31 10:00 Beijing/);
+  assert.doesNotMatch(p.policyNote, /2026-12-31 10:00 Beijing/);
   assert.match(p.policyNote, /no promotion start date/);
   assert.match(p.policyNote, /audit date/);
-  assert.match(p.kicker, /5折 until 2026-12-31 10:00 Beijing/);
+  assert.match(p.kicker, /5折 until 2027-01-31 10:00 Beijing/);
 });
 
 test('TokenDance Flash 1214 uses weekday Beijing peaks and agentuniverse discounted rates', () => {
@@ -923,11 +963,20 @@ test('Qoder Service Accounts now share the daily 22:00–08:00 Beijing window', 
   }
 });
 
-test('B.AI Qwen Flash switches from 30% to 80% at October 22 17:00 Beijing', () => {
+test('B.AI Qwen Flash switches from 30% to 80% at October 22 17:00 Beijing, then to 70% at the audit timestamp', () => {
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T16:59:59.999+08:00').badge, '0.3× base');
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T17:00:00+08:00').badge, '0.8× base');
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T11:00:00+02:00').badge, '0.8× base');
   assert.equal(sample('bai-qwen38-flash', '2026-11-10T00:00:00+01:00').badge, '0.8× base');
+  const p = config.profiles.find(p => p.slug === 'bai-qwen38-flash');
+  const switchMs = Date.parse(CURRENT_VERIFIED_AT);
+  assert.equal(sample(p.slug, new Date(switchMs - 1000).toISOString()).badge, '0.8× base');
+  assert.equal(sample(p.slug, CURRENT_VERIFIED_AT).badge, '0.7× base');
+  const switchAt = new Date(switchMs + 8 * 3600000).toISOString().replace(/\.\d{3}Z$/, '+08:00');
+  assert.equal(p.schedule.overrides.find(o => o.period === 'campaign80').endAt, switchAt);
+  assert.equal(p.schedule.overrides.find(o => o.period === 'campaign70').startAt, switchAt);
+  assert.equal(p.kicker, 'Qwen3.8-Flash · 30% promotional discount');
+  assert.match(p.schedule.sourceNote, /70% of standard reference thereafter/);
 });
 
 test('Alibaba confidential Flash tariff is route-specific and honors Beijing off-peak exceptions', () => {
@@ -936,6 +985,32 @@ test('Alibaba confidential Flash tariff is route-specific and honors Beijing off
   for (const [instant, key] of [['2026-12-21T09:00:00+08:00', 'peak'], ['2026-12-21T12:00:00+08:00', 'offPeak'], ['2026-12-19T14:00:00+08:00', 'offPeak'], ['2027-01-01T14:00:00+08:00', 'offPeak']]) {
     assert.equal(sample(p.slug, instant).key, key);
   }
+});
+
+test('Alibaba PAI Token Service uses daily Beijing 08:00–22:00 peak pricing', () => {
+  const p = config.profiles.find(p => p.slug === 'alibaba-pai-token');
+  assert.ok(p);
+  assert.equal(p.id, 'alibaba-pai-token-deepseek');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.source, 'https://www.alibabacloud.com/help/en/pai/product-overview/billing-of-pai-token-service');
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '08:00', end: '22:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  for (const [time, key] of [['07:59:59', 'offPeak'], ['08:00:00', 'peak'], ['21:59:59', 'peak'], ['22:00:00', 'offPeak']]) {
+    assert.equal(sample(p.slug, '2026-12-21T' + time + '+08:00').key, key, time);
+  }
+  assert.equal(sample(p.slug, '2026-12-19T10:00:00+08:00').key, 'peak');
+  assert.equal(sample(p.slug, '2027-01-01T10:00:00+08:00').key, 'peak');
+  assert.equal(p.periods.peak.badge, '2× off-peak');
+  assert.equal(p.periods.offPeak.badge, '1× off-peak');
+  assert.match(p.policyNote, /DeepSeek-V4\.1-Flash-1017/);
+  assert.match(p.policyNote, /DeepSeek-V4-Pro-0813/);
+  assert.match(p.policyNote, /0\.3396 \/ 1\.3572 vs 0\.1692 \/ 0\.678/);
+  assert.match(p.policyNote, /0\.36 \/ 1\.44 vs 0\.18 \/ 0\.72/);
+  assert.match(p.policyNote, /plain DeepSeek-V4-Pro is flat-priced/);
+  assert.match(p.policyNote, /Cache-hit prices are not listed/);
+  assert.match(p.policyNote, /08:00–22:00 Beijing daily/);
 });
 
 test('Current model scope distinguishes retired non-vendor Tencent from vendor and Token Plan IDs', () => {
