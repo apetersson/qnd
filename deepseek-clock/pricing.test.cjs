@@ -963,15 +963,15 @@ test('Qoder Service Accounts now share the daily 22:00–08:00 Beijing window', 
   }
 });
 
-test('B.AI Qwen Flash switches from 30% to 80% at October 22 17:00 Beijing, then to 70% at the audit timestamp', () => {
+test('B.AI Qwen Flash switches from 30% to 80% at October 22 17:00 Beijing, then to 70% at its December 31 switch instant', () => {
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T16:59:59.999+08:00').badge, '0.3× base');
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T17:00:00+08:00').badge, '0.8× base');
   assert.equal(sample('bai-qwen38-flash', '2026-10-22T11:00:00+02:00').badge, '0.8× base');
   assert.equal(sample('bai-qwen38-flash', '2026-11-10T00:00:00+01:00').badge, '0.8× base');
   const p = config.profiles.find(p => p.slug === 'bai-qwen38-flash');
-  const switchMs = Date.parse(CURRENT_VERIFIED_AT);
+  const switchMs = Date.parse(p.schedule.overrides.find(o => o.period === 'campaign70').startAt);
   assert.equal(sample(p.slug, new Date(switchMs - 1000).toISOString()).badge, '0.8× base');
-  assert.equal(sample(p.slug, CURRENT_VERIFIED_AT).badge, '0.7× base');
+  assert.equal(sample(p.slug, new Date(switchMs).toISOString()).badge, '0.7× base');
   const switchAt = new Date(switchMs + 8 * 3600000).toISOString().replace(/\.\d{3}Z$/, '+08:00');
   assert.equal(p.schedule.overrides.find(o => o.period === 'campaign80').endAt, switchAt);
   assert.equal(p.schedule.overrides.find(o => o.period === 'campaign70').startAt, switchAt);
@@ -1144,16 +1144,16 @@ test('Footer and profile notes show local date and time for data updates and bot
   const updated = context.formatDataUpdated(config.updatedAt, new Date('2026-12-25T13:00:00Z'));
   assert.match(updated, /^Pricing data last updated: /);
   assert.notEqual(updated, 'Pricing data last updated: --');
-  assert.match(updated, /2026/);
+  assert.match(updated, new RegExp(config.updatedAt.slice(0, 4)));
   assert.match(updated, /\d{1,2}:\d{2}/);
   assert.doesNotMatch(updated, /date only/);
   const verified = context.formatVerifiedAt(CURRENT_VERIFIED_AT);
   assert.match(verified, /^Last verified: /);
-  assert.match(verified, /2026/);
+  assert.match(verified, new RegExp(CURRENT_VERIFIED_AT.slice(0, 4)));
   assert.match(verified, /\d{1,2}:\d{2}/);
   const profileUpdated = context.formatProfileUpdatedAt(CURRENT_VERIFIED_AT);
   assert.match(profileUpdated, /^Last updated: /);
-  assert.match(profileUpdated, /2026/);
+  assert.match(profileUpdated, new RegExp(CURRENT_VERIFIED_AT.slice(0, 4)));
   assert.match(profileUpdated, /\d{1,2}:\d{2}/);
   assert.equal(context.formatVerifiedAt(''), '');
   assert.equal(context.formatVerifiedAt('bad'), '');
@@ -1182,4 +1182,159 @@ test('Profiles keep separate full Last verified and Last updated timestamps', ()
   const invalidVerified = JSON.parse(JSON.stringify(config));
   invalidVerified.profiles.find(p => p.kind !== 'reset').verifiedAt = '2026-12-27';
   assert.throws(() => context.validatePricingConfig(invalidVerified), /Invalid verifiedAt timestamp/);
+});
+
+
+test('Audit refreshes every reachable profile and leaves Bumo verifiedAt unchanged', () => {
+  const bumo = config.profiles.find(p => p.slug === 'bumo');
+  assert.equal(bumo.verifiedAt, '2026-12-29T09:07:20Z');
+  for (const profile of config.profiles) {
+    if (profile.slug === 'bumo') continue;
+    assert.equal(profile.verifiedAt, CURRENT_VERIFIED_AT, profile.slug);
+  }
+  assert.equal(config.updatedAt, CURRENT_VERIFIED_AT);
+});
+
+test('MiniMax Code off-peak doubles subscription Token allowance daily 23:00–09:00 Beijing', () => {
+  const p = config.profiles.find(p => p.slug === 'minimax-code-offpeak');
+  assert.ok(p);
+  assert.equal(p.id, 'minimax-code-offpeak');
+  assert.equal(p.provider, 'MiniMax');
+  assert.equal(p.temporary, true);
+  assert.equal(p.source, 'https://platform.minimaxi.com/docs/m-plan/off-peak-offer');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.updatedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '23:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  assert.match(p.policyNote, /M Plan and Token Plan/);
+  assert.match(p.policyNote, /subscription allowance/);
+  assert.match(p.policyNote, /paid credit packs/);
+  assert.match(p.policyNote, /M4, M3\.1 Flash, M3/);
+  assert.match(p.policyNote, /no start date/i);
+  assert.match(p.policyNote, /end will be announced separately/);
+  for (const [instant, key] of [
+    ['2027-01-01T08:59:59+08:00', 'offPeak'],
+    ['2027-01-01T09:00:00+08:00', 'peak'],
+    ['2027-01-01T22:59:59+08:00', 'peak'],
+    ['2027-01-01T23:00:00+08:00', 'offPeak'],
+    ['2027-01-02T08:59:59+08:00', 'offPeak'],
+    ['2027-01-02T09:00:00+08:00', 'peak']
+  ]) {
+    assert.equal(sample(p.slug, instant).key, key, instant);
+  }
+  assert.equal(sample(p.slug, '2027-01-01T09:00:00+08:00').badge, '1× allowance');
+  assert.equal(sample(p.slug, '2027-01-01T23:00:00+08:00').badge, '2× allowance');
+});
+
+test('MiniMax DeepSeek Flash uses weekday Beijing peaks and Chinese public holidays off-peak', () => {
+  const p = config.profiles.find(p => p.slug === 'minimax-deepseek');
+  assert.ok(p);
+  assert.equal(p.id, 'minimax-deepseek-v4-1-flash');
+  assert.equal(p.provider, 'MiniMax');
+  assert.equal(p.model, 'DeepSeek V4.1 Flash 1214');
+  assert.equal(p.temporary, false);
+  assert.equal(p.source, 'https://platform.minimaxi.com/docs/pricing/overview');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.updatedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
+  assert.equal(p.schedule.publicHolidayDates.includes('2026-10-01'), true);
+  assert.equal(p.schedule.publicHolidayDates.includes('2027-01-01'), true);
+  assert.match(p.policyNote, /DeepSeek-V4\.1-Flash-1214/);
+  assert.match(p.policyNote, /2\.00 \/ 0\.04 \/ 8\.00/);
+  assert.match(p.policyNote, /1\.00 \/ 0\.02 \/ 4\.00/);
+  assert.match(p.policyNote, /M Plan and Token Plan/);
+  assert.match(p.policyNote, /paid credit packs/);
+  assert.match(p.policyNote, /subscription API Key/);
+  for (const [instant, key] of [
+    ['2026-12-21T08:59:59+08:00', 'offPeak'],
+    ['2026-12-21T09:00:00+08:00', 'peak'],
+    ['2026-12-21T11:59:59+08:00', 'peak'],
+    ['2026-12-21T12:00:00+08:00', 'offPeak'],
+    ['2026-12-21T13:59:59+08:00', 'offPeak'],
+    ['2026-12-21T14:00:00+08:00', 'peak'],
+    ['2026-12-21T17:59:59+08:00', 'peak'],
+    ['2026-12-21T18:00:00+08:00', 'offPeak'],
+    ['2026-12-19T10:00:00+08:00', 'offPeak'],
+    ['2026-10-01T10:00:00+08:00', 'offPeak'],
+    ['2027-01-01T10:00:00+08:00', 'offPeak'],
+    ['2027-01-04T10:00:00+08:00', 'peak']
+  ]) {
+    assert.equal(sample(p.slug, instant).key, key, instant);
+  }
+});
+
+test('StepFun deepseek-v4.1-flash uses weekday Beijing peaks and Chinese public holidays off-peak', () => {
+  const p = config.profiles.find(p => p.slug === 'stepfun-deepseek');
+  assert.ok(p);
+  assert.equal(p.id, 'stepfun-deepseek-v4-1-flash');
+  assert.equal(p.provider, 'StepFun');
+  assert.equal(p.model, 'DeepSeek V4.1 Flash');
+  assert.equal(p.temporary, false);
+  assert.equal(p.source, 'https://platform.stepfun.com/docs/zh/guides/pricing/details');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.updatedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }]);
+  assert.equal(p.schedule.publicHolidayDates.includes('2026-10-01'), true);
+  assert.equal(p.schedule.publicHolidayDates.includes('2027-01-01'), true);
+  assert.match(p.policyNote, /deepseek-v4\.1-flash/);
+  assert.match(p.policyNote, /2\.00 \/ 0\.04 \/ 8\.00/);
+  assert.match(p.policyNote, /1\.00 \/ 0\.02 \/ 4\.00/);
+  assert.match(p.policyNote, /Other StepFun models are flat-priced/);
+  for (const [instant, key] of [
+    ['2026-12-21T08:59:59+08:00', 'offPeak'],
+    ['2026-12-21T09:00:00+08:00', 'peak'],
+    ['2026-12-21T11:59:59+08:00', 'peak'],
+    ['2026-12-21T12:00:00+08:00', 'offPeak'],
+    ['2026-12-21T13:59:59+08:00', 'offPeak'],
+    ['2026-12-21T14:00:00+08:00', 'peak'],
+    ['2026-12-21T17:59:59+08:00', 'peak'],
+    ['2026-12-21T18:00:00+08:00', 'offPeak'],
+    ['2026-12-19T10:00:00+08:00', 'offPeak'],
+    ['2026-10-01T10:00:00+08:00', 'offPeak'],
+    ['2027-01-01T10:00:00+08:00', 'offPeak'],
+    ['2027-01-04T10:00:00+08:00', 'peak']
+  ]) {
+    assert.equal(sample(p.slug, instant).key, key, instant);
+  }
+});
+
+test('Baidu Qianfan ERNIE-5.5-Flash uses daily 08:00–22:00 Beijing peak and deep-thinking activity prices', () => {
+  const p = config.profiles.find(p => p.slug === 'baidu-qianfan-ernie55-flash');
+  assert.ok(p);
+  assert.equal(p.id, 'baidu-qianfan-ernie-5-5-flash');
+  assert.equal(p.provider, 'Baidu Qianfan');
+  assert.equal(p.model, 'ERNIE-5.5-Flash / ERNIE-5.5-Flash-Preview');
+  assert.equal(p.temporary, false);
+  assert.equal(p.source, 'https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya');
+  assert.equal(p.verifiedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.updatedAt, CURRENT_VERIFIED_AT);
+  assert.equal(p.schedule.timeZone, 'Asia/Shanghai');
+  assert.deepEqual(p.schedule.peakDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(p.schedule.peakWindows, [{ start: '08:00', end: '22:00' }]);
+  assert.equal(p.schedule.publicHolidayDates, undefined);
+  assert.match(p.policyNote, /ERNIE-5\.5-Flash-Preview/);
+  assert.match(p.policyNote, /2 \/ 0\.2 \/ 8/);
+  assert.match(p.policyNote, /1 \/ 0\.1 \/ 4/);
+  assert.match(p.policyNote, /peak 1 \/ 0\.1 \/ 4/);
+  assert.match(p.policyNote, /off-peak 0\.5 \/ 0\.05 \/ 2/);
+  assert.match(p.policyNote, /No activity period/);
+  assert.match(p.policyNote, /assumes Beijing time/);
+  for (const [instant, key] of [
+    ['2026-12-21T07:59:59+08:00', 'offPeak'],
+    ['2026-12-21T08:00:00+08:00', 'peak'],
+    ['2026-12-21T21:59:59+08:00', 'peak'],
+    ['2026-12-21T22:00:00+08:00', 'offPeak'],
+    ['2026-12-19T10:00:00+08:00', 'peak'],
+    ['2027-01-01T10:00:00+08:00', 'peak']
+  ]) {
+    assert.equal(sample(p.slug, instant).key, key, instant);
+  }
+  assert.equal(sample(p.slug, '2026-12-21T10:00:00+08:00').badge, '2× off-peak');
+  assert.equal(sample(p.slug, '2026-12-21T23:00:00+08:00').badge, '0.5× peak');
 });
